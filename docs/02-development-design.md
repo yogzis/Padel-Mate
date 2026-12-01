@@ -407,6 +407,18 @@ type GameSnapshot = {
   redScore: PointScore;
   deuceReturnCount: number;
   decisivePointActive: boolean;
+  scoredByTeam?: TeamId;
+};
+
+type RemoteBinding = {
+  userId: string;
+  deviceId: string;
+  deviceLabel: string;
+};
+
+type RemoteAssignments = {
+  blue: RemoteBinding | null;
+  red: RemoteBinding | null;
 };
 
 type ScoreEvent = {
@@ -503,7 +515,7 @@ Validation:
 - Opening Mates and Refresh load the unused unexpired invite so Show current invite link survives a reload.
 - Opening a valid link shows the inviter and requires accept or decline before any relationship is written.
 - Declining consumes the link without creating mates.
-- After accept, Go to your mates does a full load of `/?screen=mates` so the home app remounts on Mates. Decline and a refused invite still load `/` (Groups). Client-side routing is not used for this exit, because the production Worker does not reliably complete that transition.
+- After accept, Go to your mates does a full load of `/?screen=mates` so the home app remounts on Mates. Decline and a refused invite still load `/` (Groups). Client-side routing is not used for this exit, because the production Worker does not reliably complete that transition. Back to Padel Mate on `/admin` is a full load of `/` for the same reason.
 - A user cannot become their own mate.
 - There is no search field, by design. Other users can only be reached through a link shared directly.
 - Opening Mates, including from Groups Invite mates, fetches the current list. Refresh runs the same fetch. The list is not polled in the background.
@@ -591,6 +603,7 @@ Controls:
 - Blue Team selection.
 - Red Team selection.
 - Share, which opens the share dialog.
+- Collapsible Bluetooth remote selector (Off / Blue / Red, with explicit Take over if occupied), shown to assigned controllers. Assignments persist across sets.
 - Leave, which asks for confirmation before pausing or closing the activity.
 - Finish activity, for the owner, which uses the same confirmation and close path as Leave.
 - Start set button.
@@ -660,7 +673,11 @@ Controls:
 
 - Add point to Blue.
 - Add point to Red.
-- Undo.
+- Undo (on-screen global undo for the owner; strict team-scoped undo via Bluetooth remote Top Round for assigned controllers).
+- Collapsible Bluetooth remote selector (Off / Blue / Red, with Take over when occupied) for assigned controllers, backed by `POST /api/padel` `set-remote-team` stored in `activities.state_json` (no D1 schema migration).
+- Mute/unmute toggle for Web Audio scoring sound effects (score increase, undo, and soft rejected tone), persisted per device in `localStorage`.
+- Screen Wake Lock (`components/use-wake-lock.ts`) active automatically while on the live scoreboard, re-acquired on `visibilitychange`.
+- Capture-phase Bluetooth remote pen-gesture listener (`lib/remote-input.ts`, `components/use-bluetooth-remote.ts`) classifying trusted `pointerType === "pen"` swipes (>= 85 CSS px) and stationary taps (Center <= 25 ms, Top Round 40–120 ms, with 25–40 ms ignored), suppressing synthetic clicks and remote scroll/pull-to-refresh while preserving normal finger touch.
 - Share session, which opens the same share dialog used for mate invites.
 - Open current-game score history.
 - Manually end unfinished set.
@@ -754,6 +771,7 @@ Preconditions:
 
 - A pending game winner exists.
 - Pending winner state has been saved to the backend.
+- The signed-in user is the owner or an assigned live-score controller.
 
 Postconditions:
 
@@ -762,6 +780,8 @@ Postconditions:
 - Updated set score and reset game state are saved to the backend.
 - App checks whether the set has ended.
 - If set ended, set confirmation is opened.
+- Cancel is available to the owner or an assigned live-score controller.
+- A later confirm or cancel of the same result returns the current activity and does not write again.
 
 ### 7.5 Confirming a Set
 
@@ -769,6 +789,7 @@ Preconditions:
 
 - A pending set winner exists.
 - Pending set result has been saved to the backend.
+- The signed-in user is the owner or an assigned live-score controller.
 
 Postconditions:
 
@@ -777,12 +798,15 @@ Postconditions:
 - Completed set and leaderboard update are saved to the backend in one consistent operation.
 - Connected devices receive the completed set and leaderboard update.
 - User may start another set.
+- Cancel is available to the owner or an assigned live-score controller.
+- A later confirm or cancel of the same result returns the current activity and does not write again.
 
 ### 7.6 Manually Ending an Unfinished Set
 
 Preconditions:
 
 - Active set exists.
+- The signed-in user is the owner.
 - The set has not reached a normal set-ending state.
 - The set score is not tied if the user wants to calculate it.
 
@@ -937,8 +961,8 @@ The app should handle these cases:
 - Attempt to decline a valid invite link.
 - Attempt to start a set with invalid teams.
 - Attempt to score without an active set.
-- Attempt to confirm a game without a pending winner.
-- Attempt to confirm a set without a pending winner.
+- Confirm a game or set that is already confirmed (return the current activity).
+- Attempt to confirm a game or set as a watcher who is not the owner or a scoring device.
 - Attempt to start an activity after unmating a member of the context.
 - Attempt to start a set before every registered member has accepted.
 - Attempt to accept an activity the user is not a member of.
@@ -1164,6 +1188,7 @@ Recommended:
 - Start set with teams.
 - Share an activity session and join from a second device.
 - Score and confirm game.
+- Confirm a game from a scoring device that is not the owner.
 - Score and confirm set.
 - Verify leaderboard update.
 - Reload during an active game and verify latest saved score is restored.

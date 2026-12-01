@@ -457,6 +457,25 @@ sequenceDiagram
   API-->>UI: Confirm saved state
 ```
 
+## 6.5 Bluetooth Remote Input and Confirmation Flow
+
+```mermaid
+flowchart TD
+  A["Trusted Pen Contact (pointerType = pen)"] --> B["Classify Gesture (lib/remote-input.ts)"]
+  B -->|"Swipe >= 85px"| C[Swipe]
+  B -->|"Tap < 25px, <= 25ms"| D[Center]
+  B -->|"Tap < 25px, 40-120ms"| E[Top Round]
+  B -->|"25-40ms gap or out of range"| F[Ignore with no mutation]
+  C --> G{Pending Game or Set Confirm?}
+  D --> G
+  E --> G
+  G -->|"No (Live Play)"| H["Swipe/Center: +1 Own Team | Top Round: Strict Own-Team Undo"]
+  G -->|"Yes (Dialog Open)"| I["Center after 1.2s grace: Confirm | Top Round: Cancel | Swipe: Ignore"]
+  H --> J[Suppress Synthetic Click and Scroll]
+  I --> J
+  J --> K[Server Validates Remote Team Binding and Syncs Both Phones]
+```
+
 ## 7. Data Relationship Diagram
 
 ```mermaid

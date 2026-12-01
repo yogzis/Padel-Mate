@@ -32,7 +32,10 @@ export function awardPoint(
     throw new Error(copy.errors.scoringUnavailable);
   }
 
-  const previous = snapshot(state);
+  const previous: GameSnapshot = {
+    ...snapshot(state),
+    scoredByTeam: team,
+  };
   const ownKey = team === 'blue' ? 'blueScore' : 'redScore';
   const opponentKey = team === 'blue' ? 'redScore' : 'blueScore';
   const own = state[ownKey];
@@ -75,13 +78,24 @@ export function awardPoint(
   return next;
 }
 
-export function undoPoint(state: LiveActivityState): LiveActivityState {
+export function canUndoForTeam(state: LiveActivityState, team: TeamId): boolean {
+  const previous = state.history.at(-1);
+  return Boolean(previous && previous.scoredByTeam === team);
+}
+
+export function undoPoint(state: LiveActivityState, team?: TeamId): LiveActivityState {
   const previous = state.history.at(-1);
   if (!previous) throw new Error(copy.errors.noScoreChangeToUndo);
+  if (team && previous.scoredByTeam !== team) {
+    throw new Error(copy.errors.cannotUndoOtherTeam);
+  }
 
   return {
     ...state,
-    ...previous,
+    blueScore: previous.blueScore,
+    redScore: previous.redScore,
+    deuceReturnCount: previous.deuceReturnCount,
+    decisivePointActive: previous.decisivePointActive,
     pendingGameWinner: null,
     history: state.history.slice(0, -1),
   };

@@ -3,10 +3,15 @@ import test from 'node:test';
 import {
   activityIsEnterable,
   activityIsPaused,
+  assignRemoteTeam,
+  canConfirmScore,
   closeOwnedOutcome,
   controllersOf,
+  deviceControlsRemoteTeam,
   exclusiveReleaseKind,
   normalizeControllerIds,
+  pruneRemoteAssignments,
+  remoteTeamForDevice,
   setLogIsVisible,
   shouldShowLiveScoreboard,
   stripController,
@@ -93,4 +98,68 @@ test('controller toggle keeps at least one and at most two', () => {
   assert.deepEqual(toggleControllerSelection(['owner-1'], 'player-b'), ['owner-1', 'player-b']);
   assert.equal(toggleControllerSelection(['owner-1', 'player-b'], 'player-c'), null);
   assert.deepEqual(toggleControllerSelection(['owner-1', 'player-b'], 'player-b'), ['owner-1']);
+});
+
+test('owner or scoring device can confirm an automatic game or set', () => {
+  assert.equal(canConfirmScore(true, false), true);
+  assert.equal(canConfirmScore(false, true), true);
+  assert.equal(canConfirmScore(true, true), true);
+  assert.equal(canConfirmScore(false, false), false);
+});
+
+test('remote team assignments enforce mutual exclusion, allow explicit takeover, and switch cleanly', () => {
+  const phoneA = { userId: 'u1', deviceId: 'dev-a', deviceLabel: "Yoni's device" };
+  const phoneB = { userId: 'u2', deviceId: 'dev-b', deviceLabel: "Dana's device" };
+
+  const first = assignRemoteTeam(undefined, phoneA, 'red');
+  assert.equal(first.ok, true);
+  if (!first.ok) return;
+  assert.equal(remoteTeamForDevice(first.assignments, 'dev-a', 'u1'), 'red');
+  assert.equal(deviceControlsRemoteTeam(first.assignments, 'dev-a', 'u1', 'red'), true);
+  assert.equal(deviceControlsRemoteTeam(first.assignments, 'dev-a', 'u1', 'blue'), false);
+
+  // Phone B cannot claim Red without force
+  const conflict = assignRemoteTeam(first.assignments, phoneB, 'red', false);
+  assert.equal(conflict.ok, false);
+  if (conflict.ok) return;
+  assert.equal(conflict.holder.deviceId, 'dev-a');
+
+  // Phone B can claim Blue
+  const second = assignRemoteTeam(first.assignments, phoneB, 'blue');
+  assert.equal(second.ok, true);
+  if (!second.ok) return;
+  assert.equal(remoteTeamForDevice(second.assignments, 'dev-b', 'u2'), 'blue');
+  assert.equal(remoteTeamForDevice(second.assignments, 'dev-a', 'u1'), 'red');
+
+  // Phone B can take over Red explicitly, automatically releasing its own Blue slot
+  const takeover = assignRemoteTeam(second.assignments, phoneB, 'red', true);
+  assert.equal(takeover.ok, true);
+  if (!takeover.ok) return;
+  assert.equal(takeover.assignments.blue, null);
+  assert.equal(takeover.assignments.red?.deviceId, 'dev-b');
+
+  // Turning off releases the calling phone's color
+  const turnedOff = assignRemoteTeam(takeover.assignments, phoneB, null);
+  assert.equal(turnedOff.ok, true);
+  if (!turnedOff.ok) return;
+  assert.equal(turnedOff.assignments.red, null);
+});
+
+test('pruning remote assignments clears removed controllers, leaving users, and released devices', () => {
+  const assignments = {
+    blue: { userId: 'u1', deviceId: 'dev-a', deviceLabel: "Yoni's device" },
+    red: { userId: 'u2', deviceId: 'dev-b', deviceLabel: "Dana's device" },
+  };
+
+  const afterControllerRemoval = pruneRemoteAssignments(assignments, { allowedUserIds: ['u1'] });
+  assert.equal(afterControllerRemoval.blue?.userId, 'u1');
+  assert.equal(afterControllerRemoval.red, null);
+
+  const afterDeviceRelease = pruneRemoteAssignments(assignments, { activeDeviceIds: ['dev-b'] });
+  assert.equal(afterDeviceRelease.blue, null);
+  assert.equal(afterDeviceRelease.red?.deviceId, 'dev-b');
+
+  const afterLeave = pruneRemoteAssignments(assignments, { removeUserId: 'u1' });
+  assert.equal(afterLeave.blue, null);
+  assert.equal(afterLeave.red?.userId, 'u2');
 });

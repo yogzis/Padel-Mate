@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ActivityConfig, LiveActivityState } from './domain';
 import { EMPTY_LIVE_STATE } from './domain';
-import { awardPoint, isSetWinningScore, undoPoint, winningPlayerPoints } from './scoring';
+import { awardPoint, canUndoForTeam, isSetWinningScore, undoPoint, winningPlayerPoints } from './scoring';
 
 const standardConfig: ActivityConfig = {
   deuceRule: 'classic-advantage',
@@ -98,4 +98,52 @@ test('manual partial sets use half the win bonus plus the same margin', () => {
   assert.equal(winningPlayerPoints(5, 3, 'manual-partial'), 7);
   assert.equal(winningPlayerPoints(5, 4, 'manual-partial'), 6);
   assert.equal(winningPlayerPoints(5, 0, 'manual-partial'), 10);
+});
+
+test('team-scoped undo succeeds only when the most recent point was scored by that team', () => {
+  let state = live();
+  state = awardPoint(state, 'blue', 'star-point');
+  assert.equal(canUndoForTeam(state, 'blue'), true);
+  assert.equal(canUndoForTeam(state, 'red'), false);
+  assert.throws(() => undoPoint(state, 'red'));
+
+  state = awardPoint(state, 'red', 'star-point');
+  assert.equal(state.blueScore, '15');
+  assert.equal(state.redScore, '15');
+  assert.equal(canUndoForTeam(state, 'blue'), false);
+  assert.equal(canUndoForTeam(state, 'red'), true);
+  assert.throws(() => undoPoint(state, 'blue'));
+
+  state = undoPoint(state, 'red');
+  assert.equal(state.blueScore, '15');
+  assert.equal(state.redScore, '0');
+  assert.equal(canUndoForTeam(state, 'blue'), true);
+
+  state = undoPoint(state, 'blue');
+  assert.equal(state.blueScore, '0');
+  assert.equal(state.redScore, '0');
+});
+
+test('team-scoped undo reverts own pending game winner and rejects opponent', () => {
+  let state = live({ blueScore: '40', redScore: '30' });
+  state = awardPoint(state, 'blue', 'star-point');
+  assert.equal(state.pendingGameWinner, 'blue');
+  assert.throws(() => undoPoint(state, 'red'));
+
+  state = undoPoint(state, 'blue');
+  assert.equal(state.pendingGameWinner, null);
+  assert.equal(state.blueScore, '40');
+  assert.equal(state.redScore, '30');
+});
+
+test('legacy history snapshots without scoredByTeam allow global undo and reject team-scoped undo', () => {
+  const legacyState = live({
+    blueScore: '15',
+    redScore: '0',
+    history: [{ blueScore: '0', redScore: '0', deuceReturnCount: 0, decisivePointActive: false }],
+  });
+  assert.equal(canUndoForTeam(legacyState, 'blue'), false);
+  assert.throws(() => undoPoint(legacyState, 'blue'));
+  const undone = undoPoint(legacyState);
+  assert.equal(undone.blueScore, '0');
 });

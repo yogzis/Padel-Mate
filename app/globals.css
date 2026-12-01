@@ -498,7 +498,7 @@ label:has(select:focus-visible) {
 
 .activity-heading { align-items: center; }
 .heading-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; justify-content: flex-end; flex-shrink: 0; }
-.heading-actions button {
+.heading-actions > button {
   display: grid;
   width: 44px;
   height: 44px;
@@ -511,7 +511,7 @@ label:has(select:focus-visible) {
   background: white;
   color: #334250;
 }
-.heading-actions button:disabled { opacity: .55; }
+.heading-actions > button:disabled { opacity: .55; }
 .team-vs-banner {
   --banner-radius: 16px;
   --banner-height: 96px;
@@ -675,6 +675,7 @@ label:has(select:focus-visible) {
 .scoreboard-shell { height: 100dvh; overflow: hidden; background: #101712; }
 .scoreboard-shell .app-header { display: none; }
 .scoreboard-page { display: grid; height: 100dvh; grid-template-rows: 54px minmax(0, 1fr) 58px; background: #101712; color: white; }
+.scoreboard-page.remote-active { touch-action: none; overscroll-behavior: none; }
 .scoreboard-page.has-banner { grid-template-rows: 54px auto minmax(0, 1fr) 58px; }
 .score-banner { margin: 8px 14px 0; padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; text-align: center; }
 .score-banner.watching { background: rgba(255,255,255,.12); color: #e8eee9; }
@@ -700,6 +701,36 @@ label:has(select:focus-visible) {
 .controller-menu > button.selected { background: #eef6ff; }
 .controller-menu > button.selected .check-circle { border-color: var(--blue); background: var(--blue); }
 .controller-menu > button:disabled { opacity: .55; }
+.remote-chip { position: relative; }
+.remote-chip-trigger { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; font-weight: 800; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
+.remote-chip-trigger.variant-dark { min-height: 28px; padding: 0 9px; border: 1px solid rgba(255,255,255,.35); background: #202b24; color: #cad3cd; font-size: 10px; }
+.remote-chip-trigger.variant-dark.is-blue { border-color: #7eb8ff; background: var(--blue); color: white; }
+.remote-chip-trigger.variant-dark.is-red { border-color: #ff9eab; background: var(--red); color: white; }
+.remote-chip-trigger.variant-light { min-height: 44px; padding: 0 12px; border: 1px solid var(--control-line); border-radius: 8px; background: white; color: #334250; font-size: 12px; }
+.remote-chip-trigger.variant-light.is-blue { border-color: var(--blue); background: var(--blue); color: white; }
+.remote-chip-trigger.variant-light.is-red { border-color: var(--red); background: var(--red); color: white; }
+.remote-chip-trigger.pulse-blue { transform: scale(1.08); box-shadow: 0 0 0 4px rgba(21, 111, 229, .55); }
+.remote-chip-trigger.pulse-red { transform: scale(1.08); box-shadow: 0 0 0 4px rgba(196, 51, 70, .55); }
+.remote-chip-trigger.pulse-rejected { transform: scale(1.04); box-shadow: 0 0 0 4px rgba(255, 200, 90, .65); }
+.remote-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; width: min(280px, calc(100vw - 24px)); overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: white; box-shadow: 0 18px 50px rgba(10, 42, 68, .18); color: var(--ink); text-align: left; }
+.remote-menu p { margin: 0; padding: 12px 14px 9px; color: var(--muted); font-size: 12px; line-height: 1.4; font-weight: 600; }
+.remote-option, .remote-option-occupied { display: grid; width: 100%; min-height: 48px; align-items: center; gap: 10px; border: 0; border-top: 1px solid var(--soft-line); background: white; padding: 8px 12px; color: var(--ink); text-align: left; font-size: 13px; font-weight: 700; }
+.remote-option { grid-template-columns: 14px minmax(0, 1fr) 22px; cursor: pointer; }
+.remote-option.selected { background: #eef6ff; }
+.remote-option.selected .check-circle { border-color: var(--blue); background: var(--blue); }
+.remote-option:disabled { cursor: default; opacity: .85; }
+.remote-option-occupied { grid-template-columns: 14px minmax(0, 1fr) auto; background: #f8fafc; }
+.remote-option-copy { min-width: 0; }
+.remote-option-copy strong, .remote-option-copy small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remote-option-copy small { margin-top: 2px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.remote-takeover-button { min-height: 32px; border: 1px solid var(--brand); border-radius: 6px; background: white; padding: 0 10px; color: var(--brand); font-size: 11px; font-weight: 800; cursor: pointer; }
+.remote-takeover-button:disabled { opacity: .55; }
+.remote-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.remote-dot.off { background: #9aa4ad; }
+.remote-dot.blue { background: var(--blue); }
+.remote-dot.red { background: var(--red); }
+.status-items > button.sound-toggle.is-muted { color: #9ea9a2; border-color: rgba(255,255,255,.25); }
+.dialog-remote-hint { margin: 12px auto 0; border-radius: 6px; background: var(--brand-soft); padding: 7px 10px; color: var(--brand-dark); font-size: 11px; font-weight: 750; }
 .score-court { position: relative; display: grid; min-height: 0; overflow: hidden; grid-template-rows: minmax(0, 1fr) 52px minmax(0, 1fr); }
 .score-team { display: grid; min-height: 0; overflow: hidden; grid-template-rows: auto auto minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 8px; border: 0; padding: 12px 16px 14px; color: white; }
 .score-team:disabled { opacity: 1; }
@@ -778,6 +809,12 @@ label:has(select:focus-visible) {
 .loading-view { display: grid; min-height: calc(100vh - 64px); place-items: center; align-content: center; gap: 12px; color: var(--muted); font-size: 13px; }
 
 @media (max-width: 760px) {
+  .score-statusbar { gap: 6px; padding: 0 10px; }
+  .score-statusbar > div:first-child { flex-direction: column; gap: 1px; min-width: 0; }
+  .score-statusbar > div:first-child strong { font-size: 13px; line-height: 1.1; }
+  .status-items { gap: 4px; }
+  .status-items > button { width: 30px; height: 30px; }
+  .save-indicator, .device-count, .remote-chip-trigger.variant-dark { min-height: 26px; padding: 0 7px; font-size: 9px; }
   .header-inner { height: 58px; padding: 0 14px; }
   .brand { font-size: 16px; }
   .brand-logo { height: 32px; }

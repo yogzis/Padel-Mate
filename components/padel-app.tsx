@@ -26,6 +26,8 @@ import {
   UserPlus,
   Users,
   UsersRound,
+  Volume2,
+  VolumeX,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -49,7 +51,14 @@ import {
   guestSlotId,
   isGuestSlot,
 } from '../lib/player-identity';
-import { activityIsEnterable, activityIsPaused, shouldShowLiveScoreboard, toggleControllerSelection } from '../lib/activity-roles';
+import {
+  activityIsEnterable,
+  activityIsPaused,
+  canConfirmScore,
+  remoteTeamForDevice,
+  shouldShowLiveScoreboard,
+  toggleControllerSelection,
+} from '../lib/activity-roles';
 import {
   filterGroupList,
   groupListPrefsKey,
@@ -61,13 +70,18 @@ import {
 } from '../lib/group-list';
 import { visiblePickerPlayers, type MateCircle } from '../lib/mate-circle';
 import { formatMateInviteCountdown } from '../lib/mate-invite';
-import { awardPoint } from '../lib/scoring';
+import { awardPoint, canUndoForTeam } from '../lib/scoring';
+import type { RemoteCommand } from '../lib/remote-input';
+import { loadSoundMuted, playScoreSound, saveSoundMuted } from '../lib/sound';
 import { copy } from '../copy';
 import { AppFooter } from './app-footer';
 import { ShareInviteDialog } from './share-invite-dialog';
 import { ChromeSelect } from './chrome-select';
+import { RemoteChip, type RemotePulse } from './remote-chip';
 import { TeamVsTeamBanner } from './team-vs-banner';
+import { useBluetoothRemote } from './use-bluetooth-remote';
 import { useMateInviteCountdown } from './use-mate-invite-countdown';
+import { useScreenWakeLock } from './use-wake-lock';
 
 type AppUser = { id: string; displayName: string; email: string; isAdmin: boolean };
 type BootstrapData = { user: AppUser; mates: Mate[]; mateCircle: MateCircle; contexts: ContextSummary[] };
@@ -232,9 +246,41 @@ export default function PadelApp({ initialUser }: { initialUser: AppUser }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [matesRefreshing, setMatesRefreshing] = useState(false);
+  const [soundMuted, setSoundMuted] = useState<boolean>(loadSoundMuted);
+  const [remotePulse, setRemotePulse] = useState<RemotePulse>(null);
   const resumeAttempted = useRef(false);
+  const remotePulseTimerRef = useRef<number | null>(null);
+  const lastSoundedActivityRef = useRef<{ activityId: string; lastEventId: string | null } | null>(null);
+  const pendingLocalPointSoundRef = useRef(false);
   const inviteRemainingMs = useMateInviteCountdown(invite?.createdAt);
   const liveInvite = invite && inviteRemainingMs > 0 ? invite : null;
+
+  const triggerRemotePulse = useCallback((pulse: RemotePulse) => {
+    if (remotePulseTimerRef.current !== null) {
+      window.clearTimeout(remotePulseTimerRef.current);
+    }
+    setRemotePulse(pulse);
+    if (pulse) {
+      remotePulseTimerRef.current = window.setTimeout(() => {
+        setRemotePulse(null);
+        remotePulseTimerRef.current = null;
+      }, 550);
+    }
+  }, []);
+
+  useEffect(() => () => {
+    if (remotePulseTimerRef.current !== null) {
+      window.clearTimeout(remotePulseTimerRef.current);
+    }
+  }, []);
+
+  const toggleSoundMuted = useCallback(() => {
+    setSoundMuted((current) => {
+      const next = !current;
+      saveSoundMuted(next);
+      return next;
+    });
+  }, []);
 
   const loadBootstrap = useCallback(async () => {
     const data = await apiGet<BootstrapData>('bootstrap');
@@ -560,6 +606,22 @@ export default function PadelApp({ initialUser }: { initialUser: AppUser }) {
     await activityAction('assign-controllers', { controllerUserIds });
   };
 
+  const assignRemoteTeam = async (team: TeamId | null, force = false) => {
+    const updated = await activityAction('set-remote-team', { team, force });
+    if (updated) {
+      setNotice(team ? copy.live.remoteAssignedNotice(teamName(team)) : copy.live.remoteOffNotice);
+    }
+  };
+
+  const confirmPendingSet = async () => {
+    const result = await activityAction('confirm-set');
+    if (result) {
+      setBluePlayerIds(firstTwoSlotIds(result.players));
+      setScreen(activityScreen(result));
+    }
+    return result;
+  };
+
   const activityAction = async (
     action: string,
     fields: Record<string, unknown> = {},
@@ -590,7 +652,7 @@ export default function PadelApp({ initialUser }: { initialUser: AppUser }) {
     }
   };
 
-  const addPoint = async (team: TeamId) => {
+  const addPoint = async (team: TeamId, source: 'touch' | 'remote' = 'touch') => {
     if (!activityData || busy || saveStatus === 'offline') return;
     if (!activityData.viewerIsController || activityIsPaused(activityData.pendingPlayerIds)) return;
     if (activityData.activity.state.phase !== 'live') return;
@@ -608,19 +670,30 @@ export default function PadelApp({ initialUser }: { initialUser: AppUser }) {
       };
       setActivityData(optimisticData);
       rememberActivity(optimisticData);
+      playScoreSound('point', soundMuted);
+      pendingLocalPointSoundRef.current = true;
+      if (source === 'remote') {
+        triggerRemotePulse(team);
+        setNotice(copy.live.remotePointAdded(teamName(team)));
+      }
     } catch (caught) {
+      if (source === 'remote') {
+        playScoreSound('rejected', soundMuted);
+        triggerRemotePulse('rejected');
+      }
       setError(messageOf(caught));
       return;
     }
 
     setSaveStatus('saving');
     setBusy(true);
-    const payload = {
+    const payload: Record<string, unknown> = {
       action: 'score-point',
       activityId: current.activity.id,
       deviceId,
       team,
       clientMutationId: mutationId,
+      ...(source === 'remote' ? { source: 'remote' } : {}),
     };
     try {
       let saved: ActivityData;
@@ -635,8 +708,16 @@ export default function PadelApp({ initialUser }: { initialUser: AppUser }) {
       rememberActivity(saved);
       setSaveStatus('saved');
     } catch (caught) {
+      pendingLocalPointSoundRef.current = false;
+      setActivityData(current);
+      rememberActivity(current);
+      playScoreSound('rejected', soundMuted);
+      if (source === 'remote') {
+        triggerRemotePulse('rejected');
+      }
       setSaveStatus('retry');
       setError(messageOf(caught));
+      void refreshActivity();
     } finally {
       setBusy(false);
     }
@@ -686,6 +767,158 @@ export default function PadelApp({ initialUser }: { initialUser: AppUser }) {
   };
 
   const currentUser = bootstrap?.user ?? initialUser;
+  const myRemoteTeam = activityData && activityData.viewerIsController
+    ? remoteTeamForDevice(activityData.activity.state.remoteAssignments, deviceId, currentUser.id)
+    : null;
+  const canResolvePending = Boolean(
+    activityData && canConfirmScore(activityData.viewerIsOwner, activityData.viewerIsController),
+  );
+  const hasPendingScoreConfirmation = Boolean(
+    canResolvePending
+    && (activityData?.activity.state.pendingGameWinner || activityData?.activity.state.pendingSetWinner),
+  );
+
+  useScreenWakeLock(screen === 'scoreboard' && activityData?.activity.status === 'active');
+
+  useEffect(() => {
+    if (!activityData || screen !== 'scoreboard' || activityData.activity.state.phase !== 'live') {
+      if (!activityData) {
+        lastSoundedActivityRef.current = null;
+      }
+      return;
+    }
+
+    const lastEvent = activityData.history.at(-1) ?? null;
+    const previous = lastSoundedActivityRef.current;
+    if (!previous || previous.activityId !== activityData.activity.id) {
+      lastSoundedActivityRef.current = {
+        activityId: activityData.activity.id,
+        lastEventId: lastEvent?.id ?? null,
+      };
+      return;
+    }
+
+    if (!lastEvent) {
+      previous.lastEventId = null;
+      return;
+    }
+
+    if (lastEvent.id === previous.lastEventId) return;
+    previous.lastEventId = lastEvent.id;
+
+    if (lastEvent.action === 'point') {
+      if (pendingLocalPointSoundRef.current) {
+        pendingLocalPointSoundRef.current = false;
+        return;
+      }
+      playScoreSound('point', soundMuted);
+      return;
+    }
+
+    if (lastEvent.action === 'undo' || lastEvent.action === 'cancel-game') {
+      playScoreSound('undo', soundMuted);
+    }
+  }, [activityData, screen, soundMuted]);
+
+  const handleRemoteCommand = (command: RemoteCommand) => {
+    if (
+      !activityData
+      || !activityData.viewerIsController
+      || activityData.activity.status !== 'active'
+      || activityData.activity.state.phase !== 'live'
+      || busy
+      || saveStatus === 'offline'
+      || activityIsPaused(activityData.pendingPlayerIds)
+    ) {
+      playScoreSound('rejected', soundMuted);
+      triggerRemotePulse('rejected');
+      setNotice(copy.live.remoteActionRejected);
+      return;
+    }
+
+    if (command.kind === 'point') {
+      void addPoint(command.team, 'remote');
+      return;
+    }
+
+    if (command.kind === 'undo') {
+      if (!canUndoForTeam(activityData.activity.state, command.team)) {
+        playScoreSound('rejected', soundMuted);
+        triggerRemotePulse('rejected');
+        setNotice(copy.live.remoteUndoRejected(teamName(command.team)));
+        return;
+      }
+      void activityAction('undo', {
+        clientMutationId: crypto.randomUUID(),
+        team: command.team,
+      }).then((updated) => {
+        if (updated) {
+          triggerRemotePulse(command.team);
+          setNotice(copy.live.remoteUndidPoint(teamName(command.team)));
+        } else {
+          playScoreSound('rejected', soundMuted);
+          triggerRemotePulse('rejected');
+        }
+      });
+      return;
+    }
+
+    if (command.kind === 'confirm') {
+      if (activityData.activity.state.pendingGameWinner) {
+        void activityAction('confirm-game').then((updated) => {
+          if (updated) {
+            playScoreSound('point', soundMuted);
+            triggerRemotePulse(myRemoteTeam);
+            setNotice(copy.live.remoteConfirmed);
+          }
+        });
+      } else if (activityData.activity.state.pendingSetWinner) {
+        void confirmPendingSet().then((updated) => {
+          if (updated) {
+            playScoreSound('point', soundMuted);
+            setNotice(copy.live.remoteConfirmed);
+          }
+        });
+      }
+      return;
+    }
+
+    if (command.kind === 'cancel') {
+      if (activityData.activity.state.pendingGameWinner) {
+        void activityAction('cancel-game', { clientMutationId: crypto.randomUUID() }).then((updated) => {
+          if (updated) {
+            triggerRemotePulse(myRemoteTeam);
+            setNotice(copy.live.remoteCanceled);
+          }
+        });
+      } else if (activityData.activity.state.pendingSetWinner) {
+        void activityAction('cancel-set').then((updated) => {
+          if (updated) {
+            playScoreSound('undo', soundMuted);
+            triggerRemotePulse(myRemoteTeam);
+            setNotice(copy.live.remoteCanceled);
+          }
+        });
+      }
+    }
+  };
+
+  useBluetoothRemote({
+    enabled: Boolean(
+      screen === 'scoreboard'
+      && activityData
+      && activityData.activity.status === 'active'
+      && activityData.activity.state.phase === 'live'
+      && activityData.viewerIsController
+      && myRemoteTeam !== null
+      && !activityIsPaused(activityData.pendingPlayerIds)
+      && modal === null,
+    ),
+    team: myRemoteTeam,
+    hasPendingConfirmation: hasPendingScoreConfirmation,
+    isBusy: busy,
+    onCommand: handleRemoteCommand,
+  });
 
   const signOut = async () => {
     await authClient.signOut();
@@ -732,11 +965,14 @@ export default function PadelApp({ initialUser }: { initialUser: AppUser }) {
       return (
         <SetSetupView
           data={activityData}
+          deviceId={deviceId}
+          userId={currentUser.id}
           blueIds={bluePlayerIds}
           onBlueChange={setBluePlayerIds}
           onStart={startSet}
           onShare={() => setModal('share')}
           onAssignControllers={assignControllers}
+          onAssignRemoteTeam={assignRemoteTeam}
           onRefresh={async () => {
             setBusy(true);
             setError('');
@@ -756,6 +992,12 @@ export default function PadelApp({ initialUser }: { initialUser: AppUser }) {
       return (
         <Scoreboard
           data={activityData}
+          deviceId={deviceId}
+          userId={currentUser.id}
+          myRemoteTeam={myRemoteTeam}
+          remotePulse={remotePulse}
+          soundMuted={soundMuted}
+          onToggleSoundMuted={toggleSoundMuted}
           status={saveStatus}
           busy={busy}
           onPoint={addPoint}
@@ -764,6 +1006,7 @@ export default function PadelApp({ initialUser }: { initialUser: AppUser }) {
           onShare={() => setModal('share')}
           onManual={() => setModal('manual')}
           onAssignControllers={assignControllers}
+          onAssignRemoteTeam={assignRemoteTeam}
           onLeave={requestLeave}
         />
       );
@@ -806,10 +1049,12 @@ export default function PadelApp({ initialUser }: { initialUser: AppUser }) {
       {main}
       {screen !== 'scoreboard' && <AppFooter />}
 
-      {activityData?.activity.state.pendingGameWinner && activityData.viewerIsOwner && (
+      {activityData?.activity.state.pendingGameWinner
+        && canConfirmScore(activityData.viewerIsOwner, activityData.viewerIsController) && (
         <ConfirmDialog
           title={copy.live.gameWon(teamName(activityData.activity.state.pendingGameWinner))}
           description={copy.live.updateSetScorePrompt}
+          hint={myRemoteTeam ? copy.live.remoteConfirmHint : undefined}
           confirmLabel={copy.live.updateSetScore}
           onConfirm={() => activityAction('confirm-game')}
           onCancel={() => activityAction('cancel-game', { clientMutationId: crypto.randomUUID() })}
@@ -817,18 +1062,14 @@ export default function PadelApp({ initialUser }: { initialUser: AppUser }) {
         />
       )}
 
-      {activityData?.activity.state.pendingSetWinner && activityData.viewerIsOwner && (
+      {activityData?.activity.state.pendingSetWinner
+        && canConfirmScore(activityData.viewerIsOwner, activityData.viewerIsController) && (
         <ConfirmDialog
           title={copy.live.setWon(teamName(activityData.activity.state.pendingSetWinner))}
           description={copy.live.setWonDescription(activityData.activity.state.blueGames, activityData.activity.state.redGames)}
+          hint={myRemoteTeam ? copy.live.remoteConfirmHint : undefined}
           confirmLabel={copy.live.updateLeaderboard}
-          onConfirm={async () => {
-            const result = await activityAction('confirm-set');
-            if (result) {
-              setBluePlayerIds(firstTwoSlotIds(result.players));
-              setScreen(activityScreen(result));
-            }
-          }}
+          onConfirm={() => { void confirmPendingSet(); }}
           onCancel={() => activityAction('cancel-set')}
           busy={busy}
         />
@@ -1426,14 +1667,30 @@ function SettingGroup<T extends string>({ title, icon, options, value, onChange 
   );
 }
 
-function SetSetupView({ data, blueIds, onBlueChange, onStart, onShare, onRefresh, onAssignControllers, onLeave, busy }: {
+function SetSetupView({
+  data,
+  deviceId,
+  userId,
+  blueIds,
+  onBlueChange,
+  onStart,
+  onShare,
+  onRefresh,
+  onAssignControllers,
+  onAssignRemoteTeam,
+  onLeave,
+  busy,
+}: {
   data: ActivityData;
+  deviceId: string;
+  userId: string;
   blueIds: string[];
   onBlueChange: (ids: string[]) => void;
   onStart: () => void;
   onShare: () => void;
   onRefresh: () => void;
   onAssignControllers: (ids: string[]) => void;
+  onAssignRemoteTeam: (team: TeamId | null, force?: boolean) => void;
   onLeave: () => void;
   busy: boolean;
 }) {
@@ -1468,6 +1725,16 @@ function SetSetupView({ data, blueIds, onBlueChange, onStart, onShare, onRefresh
           <p>{lobbyIntro}</p>
         </div>
         <div className="heading-actions">
+          {data.viewerIsController && (
+            <RemoteChip
+              assignments={data.activity.state.remoteAssignments}
+              deviceId={deviceId}
+              userId={userId}
+              busy={busy}
+              variant="light"
+              onSelect={onAssignRemoteTeam}
+            />
+          )}
           <button onClick={onLeave} disabled={busy} aria-label={copy.live.leaveActivity} title={copy.live.leaveActivity}><LogOut size={18} /></button>
           <button onClick={onRefresh} disabled={busy} aria-label={copy.chrome.refresh} title={copy.chrome.refresh}><RefreshCw size={18} /></button>
           <button onClick={onShare} aria-label={copy.live.shareActivity} title={copy.live.shareActivity}><Share2 size={18} /></button>
@@ -1570,8 +1837,32 @@ function SetSetupView({ data, blueIds, onBlueChange, onStart, onShare, onRefresh
   );
 }
 
-function Scoreboard({ data, status, busy, onPoint, onUndo, onHistory, onShare, onManual, onAssignControllers, onLeave }: {
+function Scoreboard({
+  data,
+  deviceId,
+  userId,
+  myRemoteTeam,
+  remotePulse,
+  soundMuted,
+  onToggleSoundMuted,
+  status,
+  busy,
+  onPoint,
+  onUndo,
+  onHistory,
+  onShare,
+  onManual,
+  onAssignControllers,
+  onAssignRemoteTeam,
+  onLeave,
+}: {
   data: ActivityData;
+  deviceId: string;
+  userId: string;
+  myRemoteTeam: TeamId | null;
+  remotePulse: RemotePulse;
+  soundMuted: boolean;
+  onToggleSoundMuted: () => void;
   status: SaveStatus;
   busy: boolean;
   onPoint: (team: TeamId) => void;
@@ -1580,6 +1871,7 @@ function Scoreboard({ data, status, busy, onPoint, onUndo, onHistory, onShare, o
   onShare: () => void;
   onManual: () => void;
   onAssignControllers: (ids: string[]) => void;
+  onAssignRemoteTeam: (team: TeamId | null, force?: boolean) => void;
   onLeave: () => void;
 }) {
   const state = data.activity.state;
@@ -1591,12 +1883,13 @@ function Scoreboard({ data, status, busy, onPoint, onUndo, onHistory, onShare, o
     && !state.pendingGameWinner && !state.pendingSetWinner;
   const scoringDisabled = !canScore;
   const showWatching = !data.viewerIsController && state.phase === 'live';
+  const canConfirm = canConfirmScore(data.viewerIsOwner, data.viewerIsController);
   const banner = paused
     ? copy.live.pausedWaiting(pendingPlayerNames(data))
-    : state.pendingGameWinner && !data.viewerIsOwner
-      ? copy.live.waitingForOwnerToConfirmGame(data.ownerName)
-      : state.pendingSetWinner && !data.viewerIsOwner
-        ? copy.live.waitingForOwnerToConfirmSet(data.ownerName)
+    : state.pendingGameWinner && !canConfirm
+      ? copy.live.waitingToConfirmGame
+      : state.pendingSetWinner && !canConfirm
+        ? copy.live.waitingToConfirmSet
         : state.phase === 'set-setup'
           ? copy.live.waitingForNextSet(data.ownerName)
           : showWatching
@@ -1608,13 +1901,39 @@ function Scoreboard({ data, status, busy, onPoint, onUndo, onHistory, onShare, o
   const gamesLead = state.blueGames === state.redGames
     ? null
     : state.blueGames > state.redGames ? 'blue' : 'red';
+  const scoreboardClasses = [
+    'scoreboard-page',
+    banner ? 'has-banner' : '',
+    myRemoteTeam ? 'remote-active' : '',
+  ].filter(Boolean).join(' ');
   return (
-    <main className={banner ? 'scoreboard-page has-banner' : 'scoreboard-page'}>
+    <main className={scoreboardClasses}>
       <section className="score-statusbar">
         <div><span>{activityTitle(data.activity.activityNumber)}</span><strong>{copy.live.setNumber(state.setNumber)}</strong></div>
         <div className="status-items">
           <StatusIndicator status={status} />
           <ControllerChip data={data} busy={busy} onAssign={onAssignControllers} />
+          {data.viewerIsController && (
+            <RemoteChip
+              assignments={state.remoteAssignments}
+              deviceId={deviceId}
+              userId={userId}
+              busy={busy}
+              variant="dark"
+              pulse={remotePulse}
+              onSelect={onAssignRemoteTeam}
+            />
+          )}
+          <button
+            type="button"
+            className={soundMuted ? 'sound-toggle is-muted' : 'sound-toggle'}
+            onClick={onToggleSoundMuted}
+            aria-label={soundMuted ? copy.live.unmuteSoundsAria : copy.live.muteSoundsAria}
+            aria-pressed={soundMuted}
+            title={soundMuted ? copy.live.unmuteSoundsAria : copy.live.muteSoundsAria}
+          >
+            {soundMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+          </button>
           <button onClick={onHistory} aria-label={copy.live.scoreHistory} title={copy.live.scoreHistory}><History size={19} /></button>
           <button onClick={onShare} aria-label={copy.live.shareActivity} title={copy.live.shareActivity}><Share2 size={19} /></button>
           <button onClick={onLeave} aria-label={copy.live.leaveActivity} title={copy.live.leaveActivity}><LogOut size={19} /></button>
@@ -1763,13 +2082,14 @@ function StatusIndicator({ status }: { status: SaveStatus }) {
   return <span className="save-indicator saved"><CheckCircle2 size={15} /> {copy.live.saved}</span>;
 }
 
-function ConfirmDialog({ title, description, confirmLabel, cancelLabel = copy.live.cancelResult, onConfirm, onCancel, busy }: {
+function ConfirmDialog({ title, description, hint, confirmLabel, cancelLabel = copy.live.cancelResult, onConfirm, onCancel, busy }: {
   title: string;
   description: string;
+  hint?: string;
   confirmLabel: string;
   cancelLabel?: string;
   onConfirm: () => void;
-  onCancel: () => void;
+  onCancel?: () => void;
   busy: boolean;
 }) {
   return (
@@ -1778,7 +2098,13 @@ function ConfirmDialog({ title, description, confirmLabel, cancelLabel = copy.li
         <span className="dialog-icon"><Trophy size={23} /></span>
         <h2 id="confirm-title">{title}</h2>
         <p>{description}</p>
-        <div className="dialog-actions"><button className="secondary-button" onClick={onCancel} disabled={busy}>{cancelLabel}</button><button className="primary-button" onClick={onConfirm} disabled={busy}><Check size={18} /> {confirmLabel}</button></div>
+        {hint && <p className="dialog-remote-hint">{hint}</p>}
+        <div className="dialog-actions">
+          {onCancel && (
+            <button className="secondary-button" onClick={onCancel} disabled={busy}>{cancelLabel}</button>
+          )}
+          <button className="primary-button" onClick={onConfirm} disabled={busy}><Check size={18} /> {confirmLabel}</button>
+        </div>
       </div>
     </div>
   );
