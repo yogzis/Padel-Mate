@@ -29,6 +29,7 @@ export const errors = {
     `This activity is paused until ${names} rejoin.`
   ),
   onlyOwnerCanManageActivity: 'Only the activity owner can do that.',
+  onlyOwnerOrScoringDeviceCanConfirm: 'Only the activity owner or a scoring device can confirm this.',
   onlyControllersCanScore: 'Only the selected live-score devices can update the score.',
   chooseOneOrTwoControllers: 'Choose 1 or 2 players who have accepted this activity.',
   cannotAssignPendingController: 'A player must accept this activity before they can control the live score.',
@@ -43,9 +44,7 @@ export const errors = {
   noGameResultToCancel: 'There is no game result to cancel.',
   nothingToUndo: 'Nothing to undo.',
   scoreChangedTryAgain: 'The score changed on the other device. Please try again.',
-  noGameResultToConfirm: 'There is no game result to confirm.',
   noSetResultToCancel: 'There is no set result to cancel.',
-  noSetResultToConfirm: 'There is no set result to confirm.',
   noActiveSet: 'There is no active set.',
   tiedPartialCannotCalculate: 'A tied partial set cannot be calculated. Continue playing or disregard it.',
   chooseHowToConclude: 'Choose how to conclude this set.',
@@ -62,6 +61,14 @@ export const errors = {
   notOneOfYourMates: 'That player is not one of your mates.',
   scoringUnavailable: 'Scoring is unavailable until the current step is resolved.',
   noScoreChangeToUndo: 'There is no score change to undo.',
+  cannotUndoOtherTeam: 'You can only undo the last point when your team scored it.',
+  onlyControllersCanUseRemote: 'Only assigned live-score devices can set a Bluetooth remote.',
+  remoteTeamInUse: (team: string, deviceLabel: string) => (
+    `${team} remote is currently assigned to ${deviceLabel}.`
+  ),
+  remoteNotAssignedToTeam: (team: string) => (
+    `This phone is not assigned as the ${team} remote.`
+  ),
   notices: {
     activityFinished: 'This activity has already finished.',
     inviteReplaced: 'New invite link ready. The previous link no longer works.',

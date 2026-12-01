@@ -15,6 +15,7 @@
 - [x] A time-limited suspension lifts itself when it expires.
 - [x] Administrator cannot suspend their own account.
 - [x] Non-administrators are refused by every administration endpoint.
+- [x] The admin back control returns to the main app via a full load of `/`.
 - [x] Signing in creates a player automatically, with no profile step and no linking step.
 - [x] User can generate a single-use invite link that expires 30 minutes after creation.
 - [x] Mates shows a live countdown while the unused invite is valid, then only Create invite link when it expires.
@@ -72,7 +73,14 @@
 - [x] Entering a code or opening a share link records consent for a registered member.
 - [x] A registered member can accept whether or not they are a live-score controller.
 - [x] Start set stays disabled until every registered member has accepted.
-- [x] Only the activity owner can select teams, start a set, finish, undo, confirm, and assign controllers.
+- [x] Only the activity owner can select teams, start a set, finish, use the on-screen global undo button, end a set early, and assign controllers.
+- [x] The activity owner or a scoring device can confirm or cancel an automatic game or set result. The owner keeps confirm and cancel actions even when they are not a scoring device.
+- [x] Assigned controllers can set a Bluetooth remote to Off, Blue, or Red from a collapsible selector on Set Setup and the Live Scoreboard, with mutual exclusion, explicit Take over, and automatic carry-over between sets.
+- [x] Bluetooth remote five main buttons (Up, Down, Left, Right, Center) add one point to the phone's assigned team, and Top Round runs strict own-team undo (only when the last point in the current game was scored by that team).
+- [x] While a game or set confirmation dialog is open, remote Center confirms (after a short safety grace period) and Top Round cancels, while directional swipes are ignored.
+- [x] Remote pen gestures suppress synthetic clicks and browser scroll/pull-to-refresh without interfering with ordinary finger touches.
+- [x] Screen Wake Lock stays active automatically while on the live scoreboard (Android Chrome and iOS Safari 16.4+).
+- [x] Synthesized sound effects play for live score increases, undos, and soft rejected remote actions, with a persisted mute/unmute toggle.
 - [x] Set setup shows every registered member as In or Pending. Guests are not listed.
 - [x] A live activity the viewer has not accepted offers Join instead of Resume scoring.
 - [x] Live activities on the dashboard are listed as the owner's activity. Several may be open in one group.
@@ -96,7 +104,7 @@
 - [ ] Current-game history entries use labels such as `Yoni's device`.
 - [ ] Game completion requires confirmation.
 - [ ] Set completion requires confirmation.
-- [ ] User can manually end an unfinished set.
+- [ ] Owner can manually end an unfinished set.
 - [ ] Manually ended unfinished set asks whether to calculate or disregard.
 - [ ] Disregarded unfinished set does not update the leaderboard.
 - [ ] Leaderboard updates only after confirmed set completion.
@@ -255,6 +263,7 @@
 - [ ] Point scored on device B appears on device A.
 - [ ] Game confirmation opened on one device appears or is reflected on the other device.
 - [ ] Set confirmation opened on one device appears or is reflected on the other device.
+- [ ] Scoring device can confirm a pending game or set; a later confirm of the same result is a no-op.
 - [ ] Manual partial set conclusion on one device appears or is reflected on the other device.
 - [ ] Reconnected device fetches latest backend state before allowing scoring.
 - [ ] Near-simultaneous taps from two devices are applied in backend order.

@@ -26,6 +26,7 @@ import {
   assignControllers,
   scorePoint,
   selectContext,
+  setRemoteTeam,
   setupSet,
   StoreError,
   undoScore,
@@ -105,6 +106,9 @@ export async function POST(request: Request) {
       case 'assign-controllers':
         data = await assignControllers(user, body.activityId, body.deviceId, body.controllerUserIds);
         break;
+      case 'set-remote-team':
+        data = await setRemoteTeam(user, body.activityId, body.deviceId, body.team, body.force);
+        break;
       case 'score-point':
         data = await scorePoint(
           user,
@@ -112,10 +116,17 @@ export async function POST(request: Request) {
           body.deviceId,
           body.team,
           body.clientMutationId,
+          body.source,
         );
         break;
       case 'undo':
-        data = await undoScore(user, body.activityId, body.deviceId, body.clientMutationId);
+        data = await undoScore(
+          user,
+          body.activityId,
+          body.deviceId,
+          body.clientMutationId,
+          body.team,
+        );
         break;
       case 'confirm-game':
         data = await confirmGame(user, body.activityId, body.deviceId);

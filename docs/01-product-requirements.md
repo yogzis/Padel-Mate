@@ -172,8 +172,8 @@ Platform roles:
 
 Activity roles:
 
-- Owner: the signed-in user who creates the activity. They are accepted immediately. Only the owner selects teams, starts a set, finishes the activity, assigns live-score controllers, undoes a point, confirms a game or set, and ends a set early. Those actions work from the lobby or the live scoreboard. Between sets the owner stays in the lobby. Leave is confirmed before it runs.
-- Controller: 1 or 2 accepted registered players chosen by the owner. Default is the owner only. While a set is live, their devices show the writable red-blue live scoreboard and may tap points. Between sets they stay in the lobby with a waiting message. Guests cannot be controllers. Switching controllers takes effect immediately.
+- Owner: the signed-in user who creates the activity. They are accepted immediately. Only the owner selects teams, starts a set, finishes the activity, assigns live-score controllers, uses the on-screen global undo button, and ends a set early. The owner can also confirm or cancel a pending game or set reached by play, even when they are not a scoring device. Those actions work from the lobby or the live scoreboard. Between sets the owner stays in the lobby. Leave is confirmed before it runs.
+- Controller: 1 or 2 accepted registered players chosen by the owner. Default is the owner only. While a set is live, their devices show the writable red-blue live scoreboard and may tap points. When a game-ending or set-ending score is reached, their devices show the confirmation prompt and may confirm or cancel it. Each controller device may also assign a paired Bluetooth remote to Off, Blue, or Red (mutually exclusive across controllers, with explicit take-over, preserved across sets): any of the remote's five main buttons increments that phone's assigned team, and its top round button requests strict own-team undo. Between sets they stay in the lobby with a waiting message. Guests cannot be controllers. Switching controllers takes effect immediately.
 - Participant: a registered member of the context who accepts the activity by code or share link. If they are not a controller, they stay on the lobby or a read-only live score with a watching hint. Between sets they stay in the lobby with a waiting message.
 
 ### Account Suspension
@@ -215,8 +215,8 @@ Authentication is required for global app access in the MVP.
 16. After each point tap, the app persists the updated current game state to the backend.
 17. Other devices in the same activity receive the updated score.
 18. If the app reloads during a live activity, the latest saved game state is restored. If the user was on a group dashboard, that group opens again.
-19. When a game-ending score is reached, the owner confirms before updating the set score.
-20. When a set-ending score is reached, the owner confirms before updating the context leaderboard.
+19. When a game-ending score is reached, the owner or a scoring device confirms before updating the set score.
+20. When a set-ending score is reached, the owner or a scoring device confirms before updating the context leaderboard.
 21. The owner may manually end an unfinished set when the real activity time is over.
 22. If a set is manually ended, the owner must confirm whether to calculate the partial set score or disregard the set.
 23. The owner may start another set with a new team pairing. Between sets, everyone except the owner stays in the activity lobby with a waiting message. The owner can assign controllers from the lobby and from the live score chip.
@@ -468,6 +468,11 @@ Acceptance criteria:
 - Show whether the device is connected to the shared activity session.
 - Provide a button to open the current game's in-game score update history.
 - Display score update history in a modal without leaving the scoreboard.
+- Keep the phone screen awake via the Screen Wake Lock API while the live scoreboard is open (Android Chrome and iOS Safari 16.4+), re-acquiring automatically when returning to the tab.
+- Play short synthesized sound effects for live score increases, undos, and soft rejected remote actions, with a mute/unmute toggle persisted on the device.
+- Provide a collapsible Bluetooth remote selector (Off / Blue / Red) for assigned controllers on both Set Setup and the Live Scoreboard. Team colors are mutually exclusive across controller phones, with an explicit Take over action if a color is held by another device, and assignments persist automatically between sets.
+- When a phone's Bluetooth remote is set to Blue or Red, any of the remote's five main buttons (Up, Down, Left, Right, Center) adds one point for that assigned team, and the top round button requests strict own-team undo (allowed only if the most recent point in the current game was scored by that team). Remote gestures must not trigger page scrolling, pull-to-refresh, or synthetic clicks on underlying buttons, while normal finger touches remain fully usable as fallback.
+- When a phone's Bluetooth remote is set to Off, remote input does not modify the score.
 
 ### FR-8 Advantage Behavior
 
@@ -485,9 +490,13 @@ The app must confirm before applying a game result to the set.
 
 Acceptance criteria:
 
-- When a team reaches game-winning state, show a confirmation message.
+- When a team reaches game-winning state, show a confirmation message to the activity owner and to assigned scoring devices.
+- The owner sees that prompt even when they are not a scoring device.
 - If confirmed, increment that team's games in the set.
+- The activity owner or an assigned scoring device can cancel the pending game.
 - If canceled, do not update the set games.
+- Confirming or canceling a game that is already resolved returns the current activity and does not apply the result again.
+- While a game confirmation is open on a phone with an active Bluetooth remote color, Center confirms (after a short safety grace period) and Top Round cancels; directional swipes are ignored.
 - After confirmation, reset the current game score to 0-0.
 - After confirmation, check whether the set has reached a set-ending state.
 
@@ -497,11 +506,15 @@ The app must confirm before applying a set result to the context leaderboard.
 
 Acceptance criteria:
 
-- When a team reaches set-winning state, show a confirmation message.
+- When a team reaches set-winning state, show a confirmation message to the activity owner and to assigned scoring devices.
+- The owner sees that prompt even when they are not a scoring device.
 - If confirmed, mark the set completed.
 - If confirmed, calculate individual player points.
 - If confirmed, update the selected context leaderboard.
+- The activity owner or an assigned scoring device can cancel the pending set.
 - If canceled, do not update the leaderboard.
+- Confirming or canceling a set that is already resolved returns the current activity and does not apply the result again.
+- While a set confirmation is open on a phone with an active Bluetooth remote color, Center confirms (after a short safety grace period) and Top Round cancels; directional swipes are ignored.
 - After set completion, user can start a new set with a new team pairing.
 - Backend in-game saves must not update the leaderboard before this confirmation.
 
@@ -528,6 +541,7 @@ The app must allow the user to manually end an unfinished set when the real-worl
 Acceptance criteria:
 
 - The live scoreboard must provide an action to end the current set manually.
+- Only the activity owner can end a set early.
 - If the current set has not reached a normal set-winning state, the app must show a confirmation dialog explaining that the set is unfinished.
 - The dialog must ask whether to calculate the current partial score or disregard the set.
 - If the user chooses to calculate the partial score, the app determines the winner from the current set game score.
@@ -565,6 +579,7 @@ Acceptance criteria:
 - A second device can open the session and load the same context, activity, active set, teams, configuration, current game score, and pending confirmations.
 - Connected devices receive score updates made by another device in near real time.
 - Connected devices receive game confirmation and set confirmation state changes made by another device.
+- The owner or a scoring device can confirm a pending game or set from its own device. A later confirm of the same result is a no-op.
 - Connected devices receive manual unfinished-set conclusion state changes made by another device.
 - The live scoreboard must show connection status for the shared session.
 - No more than 2 accepted registered players may be assigned as live-score controllers. Default is the owner. Guests cannot be controllers.
