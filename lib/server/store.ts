@@ -16,10 +16,15 @@ import { EMPTY_LIVE_STATE } from '../domain';
 import {
   activityIsEnterable,
   activityIsPaused,
+  assignRemoteTeam,
+  canConfirmScore,
   closeOwnedOutcome,
   controllersOf,
+  deviceControlsRemoteTeam,
   exclusiveReleaseKind,
   normalizeControllerIds,
+  normalizeRemoteAssignments,
+  pruneRemoteAssignments,
   setLogIsVisible,
   stripController,
 } from '../activity-roles';
@@ -325,6 +330,14 @@ async function assertController(activity: ActivityRow, userId: string) {
   }
 }
 
+async function assertCanConfirm(activity: ActivityRow, userId: string) {
+  const isOwner = activity.created_by_user_id === userId;
+  const isController = controllerIdsOf(activity).includes(userId);
+  if (!canConfirmScore(isOwner, isController)) {
+    throw new StoreError(403, copy.errors.onlyOwnerOrScoringDeviceCanConfirm);
+  }
+}
+
 async function assertEveryoneIn(activityId: string, contextId: string) {
   const { pendingPlayerIds } = await consentStatus(activityId, await registeredPlayerIdsFor(contextId));
   if (!activityIsPaused(pendingPlayerIds)) return;
@@ -337,6 +350,48 @@ async function writeControllers(activityId: string, controllerUserIds: readonly 
     `UPDATE activities SET controller_user_ids_json = ?, version = version + 1, updated_at = ?
      WHERE id = ?`,
   ).bind(JSON.stringify(controllerUserIds), new Date().toISOString(), activityId).run();
+}
+
+function teamDisplayName(team: TeamId): string {
+  return team === 'blue' ? copy.live.blueTeam : copy.live.redTeam;
+}
+
+async function activeDeviceIdsFor(activityId: string): Promise<string[]> {
+  const rows = await db().prepare(
+    `SELECT device_id FROM activity_devices WHERE activity_id = ? AND slot_status != 'released'`,
+  ).bind(activityId).all<{ device_id: string }>();
+  return rows.results.map((row) => row.device_id);
+}
+
+async function pruneStoredRemotes(
+  activityId: string,
+  options: {
+    allowedUserIds?: readonly string[];
+    activeDeviceIds?: readonly string[];
+    removeUserId?: string;
+    removeDeviceId?: string;
+  },
+) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const activity = await getActivityRow(activityId);
+    const state = parseJson<LiveActivityState>(activity.state_json, EMPTY_LIVE_STATE);
+    const current = normalizeRemoteAssignments(state.remoteAssignments);
+    const pruned = pruneRemoteAssignments(current, options);
+    if (
+      current.blue?.deviceId === pruned.blue?.deviceId
+      && current.blue?.userId === pruned.blue?.userId
+      && current.red?.deviceId === pruned.red?.deviceId
+      && current.red?.userId === pruned.red?.userId
+    ) {
+      return;
+    }
+    const next: LiveActivityState = { ...state, remoteAssignments: pruned };
+    const update = await db().prepare(
+      `UPDATE activities SET state_json = ?, version = ?, updated_at = ?
+       WHERE id = ? AND version = ?`,
+    ).bind(JSON.stringify(next), activity.version + 1, new Date().toISOString(), activityId, activity.version).run();
+    if (update.meta.changes) return;
+  }
 }
 
 async function deviceLabelFor(activityId: string, deviceId: string, user: AppUser) {
@@ -421,6 +476,11 @@ async function leaveAsParticipant(activity: ActivityRow, userId: string, deviceI
   ]);
   const nextControllers = stripController(controllerIdsOf(activity), userId, activity.created_by_user_id);
   await writeControllers(activity.id, nextControllers);
+  await pruneStoredRemotes(activity.id, {
+    allowedUserIds: nextControllers,
+    removeUserId: userId,
+    removeDeviceId: deviceId || undefined,
+  });
   const occupied = await countOccupiedSlots(activity.id);
   if (occupied === 0) {
     await db().prepare(
@@ -656,7 +716,7 @@ export async function getActivity(
     .bind(activityId).first<ActivityRow>();
   if (!refreshed) throw new StoreError(404, copy.errors.activityNotFound);
 
-  const state = parseJson<LiveActivityState>(refreshed.state_json, EMPTY_LIVE_STATE);
+  const rawState = parseJson<LiveActivityState>(refreshed.state_json, EMPTY_LIVE_STATE);
   const controllerUserIds = controllerIdsOf(refreshed);
   const [contextData, devicesResult, logsResult, historyResult, ownerName] = await Promise.all([
     getContext(refreshed.context_id),
@@ -671,15 +731,24 @@ export async function getActivity(
         winner_team, conclusion_type, created_at
        FROM set_logs WHERE activity_id = ? ORDER BY set_number DESC`,
     ).bind(activityId).all<Record<string, unknown>>(),
-    state.currentGameId
+    rawState.currentGameId
       ? db().prepare(
         `SELECT id, action, team, previous_snapshot_json, next_snapshot_json,
           device_label, sequence_number, created_at
          FROM score_events WHERE current_game_id = ? ORDER BY sequence_number DESC LIMIT 50`,
-      ).bind(state.currentGameId).all<Record<string, unknown>>()
+      ).bind(rawState.currentGameId).all<Record<string, unknown>>()
       : Promise.resolve({ results: [] as Record<string, unknown>[] }),
     ownerNameOf(refreshed.created_by_user_id),
   ]);
+
+  const activeDeviceIds = devicesResult.results.map((row) => String(row.device_id));
+  const state: LiveActivityState = {
+    ...rawState,
+    remoteAssignments: pruneRemoteAssignments(rawState.remoteAssignments, {
+      allowedUserIds: controllerUserIds,
+      activeDeviceIds,
+    }),
+  };
 
   return {
     activity: {
@@ -757,6 +826,7 @@ export async function setupSet(
     currentGameId: gameId,
     bluePlayerIds: blueIds,
     redPlayerIds: redIds,
+    remoteAssignments: normalizeRemoteAssignments(state.remoteAssignments),
   };
   await db().batch([
     db().prepare(
@@ -796,11 +866,13 @@ export async function scorePoint(
   deviceIdValue: unknown,
   teamValue: unknown,
   mutationIdValue: unknown,
+  sourceValue?: unknown,
 ) {
   const activityId = String(activityIdValue ?? '');
   const deviceId = cleanDeviceId(deviceIdValue);
   const team = teamValue === 'blue' || teamValue === 'red' ? teamValue : null;
   const mutationId = String(mutationIdValue ?? '');
+  const isRemote = sourceValue === 'remote';
   if (!team || !mutationId) throw new StoreError(400, copy.errors.invalidScoreUpdate);
   const activityGuard = await getActivityRow(activityId);
   await assertController(activityGuard, user.userId);
@@ -815,6 +887,9 @@ export async function scorePoint(
     if (activity.status !== 'active') throw new StoreError(409, copy.errors.activityNotActive);
     const state = parseJson<LiveActivityState>(activity.state_json, EMPTY_LIVE_STATE);
     if (!state.activeSetId || !state.currentGameId) throw new StoreError(409, copy.errors.startSetBeforeScoring);
+    if (isRemote && !deviceControlsRemoteTeam(state.remoteAssignments, deviceId, user.userId, team)) {
+      throw new StoreError(403, copy.errors.remoteNotAssignedToTeam(teamDisplayName(team)));
+    }
     const config = parseJson<ActivityConfig>(activity.config_json, validateConfig({}));
     const previous = snapshot(state);
     let next: LiveActivityState;
@@ -852,8 +927,15 @@ export async function undoScore(
   activityIdValue: unknown,
   deviceIdValue: unknown,
   mutationIdValue: unknown,
+  teamValue?: unknown,
 ) {
-  return changeScoreState(user, activityIdValue, deviceIdValue, mutationIdValue, 'undo');
+  const scopedTeam = teamValue === undefined || teamValue === null
+    ? undefined
+    : teamValue === 'blue' || teamValue === 'red'
+      ? teamValue
+      : null;
+  if (scopedTeam === null) throw new StoreError(400, copy.errors.invalidScoreUpdate);
+  return changeScoreState(user, activityIdValue, deviceIdValue, mutationIdValue, 'undo', scopedTeam);
 }
 
 export async function cancelGame(
@@ -871,12 +953,19 @@ async function changeScoreState(
   deviceIdValue: unknown,
   mutationIdValue: unknown,
   action: 'undo' | 'cancel-game',
+  scopedTeam?: TeamId,
 ) {
   const activityId = String(activityIdValue ?? '');
   const deviceId = cleanDeviceId(deviceIdValue);
   const mutationId = String(mutationIdValue ?? crypto.randomUUID());
   const activityGuard = await getActivityRow(activityId);
-  await assertOwner(activityGuard, user.userId);
+  if (action === 'cancel-game') {
+    await assertCanConfirm(activityGuard, user.userId);
+  } else if (scopedTeam) {
+    await assertController(activityGuard, user.userId);
+  } else {
+    await assertOwner(activityGuard, user.userId);
+  }
   await assertEveryoneIn(activityId, activityGuard.context_id);
   const participantLabel = await deviceLabelFor(activityId, deviceId, user);
   const duplicate = await db().prepare('SELECT id FROM score_events WHERE client_mutation_id = ?')
@@ -886,12 +975,20 @@ async function changeScoreState(
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const activity = await getActivityRow(activityId);
     const state = parseJson<LiveActivityState>(activity.state_json, EMPTY_LIVE_STATE);
-    if (!state.activeSetId || !state.currentGameId) throw new StoreError(409, copy.errors.noActiveGame);
-    if (action === 'cancel-game' && !state.pendingGameWinner) throw new StoreError(409, copy.errors.noGameResultToCancel);
+    if (!state.activeSetId || !state.currentGameId) {
+      if (action === 'cancel-game') return getActivity(activityId, deviceId, false, user.userId);
+      throw new StoreError(409, copy.errors.noActiveGame);
+    }
+    if (action === 'cancel-game' && !state.pendingGameWinner) {
+      return getActivity(activityId, deviceId, false, user.userId);
+    }
+    if (scopedTeam && !deviceControlsRemoteTeam(state.remoteAssignments, deviceId, user.userId, scopedTeam)) {
+      throw new StoreError(403, copy.errors.remoteNotAssignedToTeam(teamDisplayName(scopedTeam)));
+    }
     const previous = snapshot(state);
     let next: LiveActivityState;
     try {
-      next = undoPoint(state);
+      next = undoPoint(state, scopedTeam);
     } catch (error) {
       throw new StoreError(409, error instanceof Error ? error.message : copy.errors.nothingToUndo);
     }
@@ -906,10 +1003,10 @@ async function changeScoreState(
         (id, client_mutation_id, activity_id, set_id, current_game_id, sequence_number,
          action, team, previous_snapshot_json, next_snapshot_json, created_by_device_id,
          created_by_user_id, user_display_name, device_label, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       crypto.randomUUID(), mutationId, activityId, state.activeSetId, state.currentGameId,
-      nextVersion, action, JSON.stringify(previous), JSON.stringify(snapshot(next)), deviceId,
+      nextVersion, action, scopedTeam ?? null, JSON.stringify(previous), JSON.stringify(snapshot(next)), deviceId,
       user.userId, user.displayName, participantLabel, now,
     ).run();
     return getActivity(activityId, deviceId, false, user.userId);
@@ -924,36 +1021,43 @@ export async function confirmGame(
 ) {
   const activityId = String(activityIdValue ?? '');
   const deviceId = cleanDeviceId(deviceIdValue);
-  const activity = await getActivityRow(activityId);
-  await assertOwner(activity, user.userId);
-  await assertEveryoneIn(activityId, activity.context_id);
-  const state = parseJson<LiveActivityState>(activity.state_json, EMPTY_LIVE_STATE);
-  if (!state.pendingGameWinner || !state.activeSetId) throw new StoreError(409, copy.errors.noGameResultToConfirm);
-  const config = parseJson<ActivityConfig>(activity.config_json, validateConfig({}));
-  const blueGames = state.blueGames + (state.pendingGameWinner === 'blue' ? 1 : 0);
-  const redGames = state.redGames + (state.pendingGameWinner === 'red' ? 1 : 0);
-  const setWinner = isSetWinningScore(blueGames, redGames, config);
-  const next: LiveActivityState = {
-    ...state,
-    blueGames,
-    redGames,
-    blueScore: '0',
-    redScore: '0',
-    deuceReturnCount: 0,
-    decisivePointActive: false,
-    pendingGameWinner: null,
-    pendingSetWinner: setWinner,
-    currentGameId: crypto.randomUUID(),
-    history: [],
-  };
-  const now = new Date().toISOString();
-  await db().batch([
-    db().prepare('UPDATE sets SET blue_games = ?, red_games = ? WHERE id = ?')
-      .bind(blueGames, redGames, state.activeSetId),
-    db().prepare(
-      `UPDATE activities SET state_json = ?, version = version + 1, updated_at = ? WHERE id = ?`,
-    ).bind(JSON.stringify(next), now, activityId),
-  ]);
+  const activityGuard = await getActivityRow(activityId);
+  await assertCanConfirm(activityGuard, user.userId);
+  await assertEveryoneIn(activityId, activityGuard.context_id);
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const activity = await getActivityRow(activityId);
+    const state = parseJson<LiveActivityState>(activity.state_json, EMPTY_LIVE_STATE);
+    if (!state.pendingGameWinner || !state.activeSetId) {
+      return getActivity(activityId, deviceId, false, user.userId);
+    }
+    const config = parseJson<ActivityConfig>(activity.config_json, validateConfig({}));
+    const blueGames = state.blueGames + (state.pendingGameWinner === 'blue' ? 1 : 0);
+    const redGames = state.redGames + (state.pendingGameWinner === 'red' ? 1 : 0);
+    const setWinner = isSetWinningScore(blueGames, redGames, config);
+    const next: LiveActivityState = {
+      ...state,
+      blueGames,
+      redGames,
+      blueScore: '0',
+      redScore: '0',
+      deuceReturnCount: 0,
+      decisivePointActive: false,
+      pendingGameWinner: null,
+      pendingSetWinner: setWinner,
+      currentGameId: crypto.randomUUID(),
+      history: [],
+    };
+    const now = new Date().toISOString();
+    const nextVersion = activity.version + 1;
+    const update = await db().prepare(
+      `UPDATE activities SET state_json = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?`,
+    ).bind(JSON.stringify(next), nextVersion, now, activityId, activity.version).run();
+    if (!update.meta.changes) continue;
+    await db().prepare('UPDATE sets SET blue_games = ?, red_games = ? WHERE id = ?')
+      .bind(blueGames, redGames, state.activeSetId).run();
+    return getActivity(activityId, deviceId, false, user.userId);
+  }
   return getActivity(activityId, deviceId, false, user.userId);
 }
 
@@ -964,14 +1068,24 @@ export async function cancelSet(
 ) {
   const activityId = String(activityIdValue ?? '');
   const deviceId = cleanDeviceId(deviceIdValue);
-  const activity = await getActivityRow(activityId);
-  await assertOwner(activity, user.userId);
-  const state = parseJson<LiveActivityState>(activity.state_json, EMPTY_LIVE_STATE);
-  if (!state.pendingSetWinner) throw new StoreError(409, copy.errors.noSetResultToCancel);
-  const next = { ...state, pendingSetWinner: null };
-  await db().prepare(
-    `UPDATE activities SET state_json = ?, version = version + 1, updated_at = ? WHERE id = ?`,
-  ).bind(JSON.stringify(next), new Date().toISOString(), activityId).run();
+  const activityGuard = await getActivityRow(activityId);
+  await assertCanConfirm(activityGuard, user.userId);
+  await assertEveryoneIn(activityId, activityGuard.context_id);
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const activity = await getActivityRow(activityId);
+    const state = parseJson<LiveActivityState>(activity.state_json, EMPTY_LIVE_STATE);
+    if (!state.pendingSetWinner) {
+      return getActivity(activityId, deviceId, false, user.userId);
+    }
+    const next: LiveActivityState = { ...state, pendingSetWinner: null };
+    const nextVersion = activity.version + 1;
+    const update = await db().prepare(
+      `UPDATE activities SET state_json = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?`,
+    ).bind(JSON.stringify(next), nextVersion, new Date().toISOString(), activityId, activity.version).run();
+    if (!update.meta.changes) continue;
+    return getActivity(activityId, deviceId, false, user.userId);
+  }
   return getActivity(activityId, deviceId, false, user.userId);
 }
 
@@ -983,10 +1097,12 @@ export async function confirmSet(
   const activityId = String(activityIdValue ?? '');
   const deviceId = cleanDeviceId(deviceIdValue);
   const activity = await getActivityRow(activityId);
-  await assertOwner(activity, user.userId);
+  await assertCanConfirm(activity, user.userId);
   await assertEveryoneIn(activityId, activity.context_id);
   const state = parseJson<LiveActivityState>(activity.state_json, EMPTY_LIVE_STATE);
-  if (!state.pendingSetWinner) throw new StoreError(409, copy.errors.noSetResultToConfirm);
+  if (!state.pendingSetWinner) {
+    return getActivity(activityId, deviceId, false, user.userId);
+  }
   await completeSet(activity, state, state.pendingSetWinner, 'normal');
   return getActivity(activityId, deviceId, false, user.userId);
 }
@@ -1079,7 +1195,65 @@ export async function assignControllers(
     throw new StoreError(400, copy.errors.chooseOneOrTwoControllers);
   }
   await writeControllers(activityId, normalized.controllerUserIds);
+  await pruneStoredRemotes(activityId, { allowedUserIds: normalized.controllerUserIds });
   return getActivity(activityId, deviceId, false, user.userId);
+}
+
+export async function setRemoteTeam(
+  user: AppUser,
+  activityIdValue: unknown,
+  deviceIdValue: unknown,
+  teamValue: unknown,
+  forceValue?: unknown,
+) {
+  const activityId = String(activityIdValue ?? '');
+  const deviceId = cleanDeviceId(deviceIdValue);
+  const team: TeamId | null | 'invalid' = teamValue === null || teamValue === ''
+    ? null
+    : teamValue === 'blue' || teamValue === 'red'
+      ? teamValue
+      : 'invalid';
+  if (team === 'invalid') throw new StoreError(400, copy.errors.unknownRequest);
+  const force = forceValue === true;
+
+  await refreshDeviceSlots(activityId);
+  const activityGuard = await getActivityRow(activityId);
+  if (activityGuard.status !== 'active') throw new StoreError(409, copy.errors.activityNotActive);
+  if (!controllerIdsOf(activityGuard).includes(user.userId)) {
+    throw new StoreError(403, copy.errors.onlyControllersCanUseRemote);
+  }
+
+  await ensureDevicePresence(activityGuard, user, deviceId);
+  const participantLabel = await deviceLabelFor(activityId, deviceId, user);
+  const binding = { userId: user.userId, deviceId, deviceLabel: participantLabel };
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const activity = await getActivityRow(activityId);
+    if (activity.status !== 'active') throw new StoreError(409, copy.errors.activityNotActive);
+    const activeDeviceIds = await activeDeviceIdsFor(activityId);
+    const state = parseJson<LiveActivityState>(activity.state_json, EMPTY_LIVE_STATE);
+    const pruned = pruneRemoteAssignments(state.remoteAssignments, {
+      allowedUserIds: controllerIdsOf(activity),
+      activeDeviceIds,
+    });
+    const assigned = assignRemoteTeam(pruned, binding, team, force);
+    if (!assigned.ok) {
+      throw new StoreError(
+        409,
+        copy.errors.remoteTeamInUse(teamDisplayName(team!), assigned.holder.deviceLabel),
+      );
+    }
+
+    const next: LiveActivityState = { ...state, remoteAssignments: assigned.assignments };
+    const nextVersion = activity.version + 1;
+    const update = await db().prepare(
+      `UPDATE activities SET state_json = ?, version = ?, updated_at = ?
+       WHERE id = ? AND version = ?`,
+    ).bind(JSON.stringify(next), nextVersion, new Date().toISOString(), activityId, activity.version).run();
+    if (!update.meta.changes) continue;
+    return getActivity(activityId, deviceId, false, user.userId);
+  }
+  throw new StoreError(409, copy.errors.scoreChangedTryAgain);
 }
 
 async function completeSet(
@@ -1107,6 +1281,7 @@ async function completeSet(
     ...EMPTY_LIVE_STATE,
     phase: 'set-setup',
     setNumber: state.setNumber + 1,
+    remoteAssignments: normalizeRemoteAssignments(state.remoteAssignments),
   };
   const statements: D1PreparedStatement[] = [
     db().prepare(
@@ -1170,6 +1345,7 @@ async function disregardSet(activity: ActivityRow, state: LiveActivityState) {
     ...EMPTY_LIVE_STATE,
     phase: 'set-setup',
     setNumber: state.setNumber + 1,
+    remoteAssignments: normalizeRemoteAssignments(state.remoteAssignments),
   };
   await db().batch([
     db().prepare(

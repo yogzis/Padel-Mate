@@ -16,6 +16,24 @@ export type GameSnapshot = {
   redScore: PointScore;
   deuceReturnCount: number;
   decisivePointActive: boolean;
+  /** Team whose point transitioned away from this snapshot. Absent on legacy blobs. */
+  scoredByTeam?: TeamId;
+};
+
+export type RemoteBinding = {
+  userId: string;
+  deviceId: string;
+  deviceLabel: string;
+};
+
+export type RemoteAssignments = {
+  blue: RemoteBinding | null;
+  red: RemoteBinding | null;
+};
+
+export const EMPTY_REMOTE_ASSIGNMENTS: RemoteAssignments = {
+  blue: null,
+  red: null,
 };
 
 export type LiveActivityState = GameSnapshot & {
@@ -30,6 +48,7 @@ export type LiveActivityState = GameSnapshot & {
   pendingGameWinner: TeamId | null;
   pendingSetWinner: TeamId | null;
   history: GameSnapshot[];
+  remoteAssignments?: RemoteAssignments;
 };
 
 /** Shares its id with the better-auth user account; they are one identity. */
@@ -115,4 +134,5 @@ export const EMPTY_LIVE_STATE: LiveActivityState = {
   pendingGameWinner: null,
   pendingSetWinner: null,
   history: [],
+  remoteAssignments: EMPTY_REMOTE_ASSIGNMENTS,
 };

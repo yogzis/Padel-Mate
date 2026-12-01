@@ -138,7 +138,7 @@ The restored backend state must preserve this transition. If the app reloads aft
 
 The app must not apply game results automatically.
 
-When a game-winning state is reached, show a confirmation dialog.
+When a game-winning state is reached, show a confirmation dialog to the activity owner and to assigned scoring devices. The owner sees that prompt even when they are not a scoring device.
 
 Before or while showing the confirmation, the pending game winner state must be saved to the backend. If the app reloads at this point, the same confirmation should be restored.
 
@@ -150,8 +150,8 @@ Blue Team won this game. Update the set score?
 
 Confirmation actions:
 
-- Confirm: increment the winning team's games in the active set.
-- Cancel: do not update the set score.
+- Confirm: increment the winning team's games in the active set. The owner or an assigned scoring device may confirm (on screen, or via Bluetooth remote Center after a short safety grace period).
+- Cancel: do not update the set score. The owner or an assigned scoring device may cancel (on screen, or via Bluetooth remote Top Round). Directional remote swipes are ignored while the confirmation dialog is open.
 
 After Confirm:
 
@@ -159,6 +159,7 @@ After Confirm:
 - Clear current game history.
 - Save the updated set score and reset current game state to the backend.
 - Check whether the set has reached completion.
+- A later confirm or cancel of the same pending game returns the current activity and does not write the result again.
 
 After Cancel:
 
@@ -242,7 +243,7 @@ Behavior:
 
 The app must not update the leaderboard automatically.
 
-When a set-winning state is reached, show a confirmation dialog.
+When a set-winning state is reached, show a confirmation dialog to the activity owner and to assigned scoring devices. The owner sees that prompt even when they are not a scoring device.
 
 The pending set completion state must be persisted to the backend. If the app reloads at this point, the same pending set confirmation should be restored before any new scoring can continue.
 
@@ -254,8 +255,8 @@ Blue Team won the set 6-3. Update the scoreboard?
 
 Confirmation actions:
 
-- Confirm: complete the set and update the leaderboard.
-- Cancel: do not update the leaderboard.
+- Confirm: complete the set and update the leaderboard. The owner or an assigned scoring device may confirm (on screen, or via Bluetooth remote Center after a short safety grace period).
+- Cancel: do not update the leaderboard. The owner or an assigned scoring device may cancel (on screen, or via Bluetooth remote Top Round). Directional remote swipes are ignored while the confirmation dialog is open.
 
 After Confirm:
 
@@ -265,6 +266,7 @@ After Confirm:
 - Update leaderboard entries for the registered players in the context, skipping any guest slots.
 - Allow user to start another set with new team pairing.
 - Save completed set and leaderboard updates to the backend in one consistent operation.
+- A later confirm or cancel of the same pending set returns the current activity and does not write the result again.
 
 After Cancel:
 
@@ -273,7 +275,7 @@ After Cancel:
 
 ## 9. Manual Early Set Conclusion
 
-The user may manually end an unfinished set when the real-world Padel activity ends before the set reaches a normal set-winning score.
+The activity owner may manually end an unfinished set when the real-world Padel activity ends before the set reaches a normal set-winning score.
 
 This flow is different from normal set completion because the set did not naturally end by score.
 
@@ -431,12 +433,13 @@ Undo applies to live point scoring before game confirmation.
 
 Requirements:
 
-- Every point action stores the previous current game snapshot.
+- Every point action stores the previous current game snapshot along with which team scored that point (`scoredByTeam`).
 - Every point action is persisted as a backend score event.
-- Undo restores the most recent snapshot.
+- On-screen global undo remains available to the activity owner and restores the most recent snapshot regardless of team.
+- Bluetooth remote undo (Top Round button) is available to any assigned controller phone that holds a remote team assignment (`blue` or `red`) and is strictly team-scoped: it succeeds only when the most recent point in the current game was scored by that phone's assigned team (including reverting that team's own pending game winner), and is rejected otherwise.
 - Undo creates its own backend event or state update so reload restores the undone state.
 - Undo should not reverse confirmed set leaderboard updates in the MVP.
-- If a game confirmation is visible, undo should first dismiss the pending confirmation and restore the pre-winning score state.
+- If a game confirmation is visible, undo or cancel first dismisses the pending confirmation and restores the pre-winning score state.
 
 ## 13. Current-Game Score Update History
 
@@ -541,7 +544,10 @@ Rules:
 - A signed-in owner creates the activity session and is the initial controller.
 - The owner can share a WhatsApp-friendly or plain-text message containing the join link or session code.
 - A signed-in context member can accept. They may watch the live score if a set is in play.
-- Only assigned controllers may submit score updates.
+- Only assigned controllers may submit score updates. When a Bluetooth remote is active on a controller phone, remote increments and remote undos are validated on the server against that device's assigned team (`blue` or `red`), while manual touch taps remain available as fallback.
+- The owner or an assigned controller may confirm or cancel a game or set reached by play. The owner keeps confirm and cancel actions even when they are not a controller.
+- Only the owner may end a set early or use the on-screen global undo button.
+- Confirming or canceling a game or set that is already resolved returns the current activity and does not write the result again.
 - A player can be in only one active activity. Joining or creating another leaves the previous one.
 - Participant Leave revokes consent and pauses scoring until they rejoin.
 - Owner Leave closes the activity for everyone (abandon if a set is live, otherwise finish).
@@ -583,6 +589,7 @@ If two devices submit score updates at nearly the same time:
 - Both devices receive the same ordered event sequence.
 - If a device made an optimistic local update that conflicts with backend order, the device must reconcile to the backend state.
 - The app must prefer correctness over preserving a local optimistic score.
+- If two devices confirm the same pending game or set, the first write is kept and the second confirm is a no-op.
 
 ### 15.7 Reload Recovery
 
