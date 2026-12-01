@@ -58,6 +58,8 @@ export default function AdminUsersScreen({
   return (
     <div className="app-shell">
       <div className="page-content narrow-page">
+        {/* Full page load avoids unreliable Worker RSC transitions out of /admin. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a className="back-button" href="/"><ArrowLeft size={16} /> {copy.admin.back}</a>
         <div className="page-heading">
           <div>
