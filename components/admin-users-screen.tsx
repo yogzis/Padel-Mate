@@ -1,7 +1,6 @@
 'use client';
 
 import { ArrowLeft, ShieldCheck, ShieldOff } from 'lucide-react';
-import Link from 'next/link';
 import { useState } from 'react';
 import { copy } from '../copy';
 import { AppFooter } from './app-footer';
@@ -59,7 +58,7 @@ export default function AdminUsersScreen({
   return (
     <div className="app-shell">
       <div className="page-content narrow-page">
-        <Link className="back-button" href="/"><ArrowLeft size={16} /> {copy.admin.back}</Link>
+        <a className="back-button" href="/"><ArrowLeft size={16} /> {copy.admin.back}</a>
         <div className="page-heading">
           <div>
             <span className="eyebrow">{copy.admin.eyebrow}</span>
