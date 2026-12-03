@@ -51,6 +51,10 @@ export default function AdminUsersScreen({
     void submitChange({ action: 'suspend', userId: user.id, durationDays: days.trim(), reason });
   };
 
+  const toggleCalibrationAccess = (user: AdminUserRow) => {
+    void submitChange({ action: 'set-calibration-access', userId: user.id, granted: !user.canCalibrateRemote });
+  };
+
   const restore = (user: AdminUserRow) => {
     void submitChange({ action: 'restore', userId: user.id });
   };
@@ -80,7 +84,18 @@ export default function AdminUsersScreen({
                 <strong>{user.name || user.email}</strong>
                 <small>{user.email}</small>
                 <small>{describeStatus(user)}</small>
+                <small>{user.canCalibrateRemote ? copy.admin.calibrationAccessEnabled : copy.admin.calibrationAccessDisabled}</small>
               </div>
+              {user.id !== currentUserId && user.role !== 'admin' && (
+                <button
+                  className="secondary-button"
+                  disabled={pendingUserId === user.id}
+                  onClick={() => toggleCalibrationAccess(user)}
+                  title={copy.admin.calibrationAccessTitle}
+                >
+                  {user.canCalibrateRemote ? copy.admin.revokeCalibration : copy.admin.grantCalibration}
+                </button>
+              )}
               {user.id === currentUserId ? (
                 <span className="linked-label"><ShieldCheck size={14} /> {copy.chrome.you}</span>
               ) : user.isSuspended ? (
