@@ -81,7 +81,9 @@
 - [x] Remote pen gestures suppress synthetic clicks and browser scroll/pull-to-refresh without interfering with ordinary finger touches.
 - [x] Screen Wake Lock stays active automatically while on the live scoreboard (Android Chrome and iOS Safari 16.4+).
 - [x] Scoreboard requests fullscreen on Start Set's user gesture and once when a live scoreboard is opened; the drawer action toggles fullscreen, respects manual exit, and gracefully handles browsers that disallow fullscreen.
-- [x] Remote Top Round undo does not leave touch input trapped by synthetic-click filtering; tests cover pen suppression and mouse/touch passthrough.
+- [x] Remote Top Round click suppression is restricted to synthetic pen-origin clicks; tests cover pen suppression and mouse/touch passthrough.
+- [x] Remote pen and touch gesture listeners no longer cancel native pointer/touch events globally, as a mitigation for Android navigation becoming unresponsive after Top Round undo.
+- [ ] Verify on Asus ROG 8 Pro whether Top Round still freezes Android system navigation when Padel Mate is closed, and then retest after this mitigation is deployed. A separate camera-shutter/Volume Up command from the remote is suspected but not yet confirmed.
 - [x] Scoreboard menu consolidates Fullscreen, Sound, History, Share, Leave, score devices and Bluetooth assignment into a two-thirds-width right-side drawer with a seven-second idle timeout.
 - [x] Remote-mode scoreboard fits the actual browser viewport without depending on fullscreen; the scores and all main controls remain visible and drawer content can scroll independently.
 - [ ] Physical-device verification of drawer, non-fullscreen viewport fit, inactivity timer, and on-screen control visibility across Asus and iPhone portrait/landscape.
