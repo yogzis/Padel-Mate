@@ -9,7 +9,7 @@ export const chrome = {
   mates: 'Mates',
   openMenuAria: 'Open menu',
   manageAccounts: 'Manage accounts',
-  remoteCalibration: 'Remote calibration',
+  remoteDiagnostics: 'Remote diagnostics',
   leaveActivity: 'Leave activity',
   signOut: 'Sign out',
   dismissMessageAria: 'Dismiss message',

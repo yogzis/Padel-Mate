@@ -683,6 +683,6 @@ If realtime updates are interrupted:
 - Block new scoring if the app cannot guarantee safe ordering.
 
 
-## Remote Calibration and Scoring Invariants
+## Remote Diagnostics and Scoring Invariants
 
-A saved remote calibration changes only the timing and movement thresholds used to identify existing remote gestures. It never changes scoring rules, team assignment, undo ownership, game/set confirmation requirements, server-side controller validation, or leaderboard calculations. When no saved profile exists, the original tested Bluetooth remote thresholds remain active.
+Diagnostic recordings do not change gesture thresholds, remote scoring behavior, team assignments, undo ownership, confirmation requirements, controller authorization or leaderboards. Previously saved calibration profiles are ignored. All live remote recognition continues to use the original tested pen-pointer thresholds. Diagnostic keyboard, mouse, touch, wheel and gamepad measurements are research data only and never become score commands.

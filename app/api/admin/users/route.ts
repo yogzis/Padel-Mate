@@ -3,7 +3,7 @@ import { copy } from '../../../../copy';
 import { auth } from '../../../../lib/auth';
 import { listAdminUsers } from '../../../../lib/server/admin-users';
 import { StoreError } from '../../../../lib/server/store';
-import { setCalibrationGrant } from '../../../../lib/server/remote-calibration';
+import { setRemoteDiagnosticsGrant } from '../../../../lib/server/remote-diagnostics-access';
 import { requireAdminUser } from '../../../auth-session';
 
 export const dynamic = 'force-dynamic';
@@ -26,16 +26,16 @@ export async function POST(request: Request) {
     const action = String(body.action ?? '');
     const userId = requiredString(body.userId, 'userId');
 
-    if (action === 'set-calibration-access') {
+    if (action === 'set-remote-diagnostics-access') {
       if (typeof body.granted !== 'boolean') {
         throw new StoreError(400, copy.admin.unknownRequest);
       }
       const target = (await listAdminUsers()).find((entry) => entry.id === userId);
       if (!target) throw new StoreError(404, copy.admin.userMissing);
       if (userId === admin.userId || target.role === 'admin') {
-        throw new StoreError(400, copy.admin.cannotChangeAdminCalibration);
+        throw new StoreError(400, copy.admin.cannotChangeAdminDiagnostics);
       }
-      await setCalibrationGrant(userId, body.granted, admin.userId);
+      await setRemoteDiagnosticsGrant(userId, body.granted, admin.userId);
     } else if (action === 'suspend') {
       if (userId === admin.userId) throw new StoreError(400, copy.admin.cannotSuspendSelf);
       await auth.api.banUser({

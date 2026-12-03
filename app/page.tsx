@@ -1,14 +1,14 @@
 import PadelApp from '../components/padel-app';
-import { canCalibrateRemote } from '../lib/server/remote-calibration';
+import { canUseRemoteDiagnostics } from '../lib/server/remote-diagnostics-access';
 import { requireAppUser } from './auth-session';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Home() {
   const user = await requireAppUser();
-  const hasCalibrationAccess = !user.isSuspended && await canCalibrateRemote(user);
+  const hasDiagnosticsAccess = !user.isSuspended && await canUseRemoteDiagnostics(user);
   return (
-    <PadelApp canCalibrateRemote={hasCalibrationAccess}
+    <PadelApp canUseRemoteDiagnostics={hasDiagnosticsAccess}
       initialUser={{
         id: user.userId,
         displayName: user.displayName,
