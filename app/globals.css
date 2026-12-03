@@ -729,7 +729,51 @@ label:has(select:focus-visible) {
 .remote-dot.off { background: #9aa4ad; }
 .remote-dot.blue { background: var(--blue); }
 .remote-dot.red { background: var(--red); }
-.status-items > button.sound-toggle.is-muted { color: #9ea9a2; border-color: rgba(255,255,255,.25); }
+.status-items > button.score-actions-trigger { width: 42px; height: 42px; }
+.score-actions-layer { position: fixed; inset: 0; z-index: 85; display: flex; justify-content: flex-end; }
+.score-actions-backdrop { position: absolute; inset: 0; border: 0; background: rgba(0,0,0,.48); }
+.score-actions-drawer {
+  position: relative; width: min(420px, 66.667vw); height: 100%; max-height: 100dvh;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: #1b271f; color: #f4f8f5; box-shadow: -12px 0 38px rgba(0,0,0,.35);
+  padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+}
+.score-actions-drawer-head {
+  display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 12px; border-bottom: 1px solid rgba(255,255,255,.15);
+}
+.score-actions-drawer-head h2 { margin: 0; font-size: 15px; font-weight: 800; }
+.score-actions-drawer-head button {
+  display: grid; flex: 0 0 38px; height: 38px; place-items: center;
+  border: 1px solid rgba(255,255,255,.3); border-radius: 8px; background: #29372e; color: white;
+}
+.score-actions-drawer-body {
+  display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column;
+  gap: 5px; padding: 10px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+}
+.score-menu-item {
+  display: flex; flex: 0 0 auto; width: 100%; min-height: 46px; align-items: center; gap: 11px;
+  border: 1px solid rgba(255,255,255,.12); border-radius: 8px;
+  background: #29372e; padding: 10px; color: #f4f8f5; text-align: left;
+  font-size: 12px; font-weight: 750;
+}
+.score-menu-item svg { flex: 0 0 auto; }
+.score-menu-item:active { background: #37493d; }
+.score-menu-leave { margin-top: auto; color: #ffd0d2; border-color: rgba(255,160,165,.3); }
+.score-menu-setting {
+  display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+  border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 10px;
+  color: #ccd8d0; font-size: 11px; font-weight: 750;
+}
+.score-menu-setting .controller-chip, .score-menu-setting .remote-chip { width: 100%; }
+.score-menu-setting .controller-chip-trigger, .score-menu-setting .remote-chip-trigger { min-height: 40px; width: 100%; justify-content: center; }
+.score-actions-drawer .controller-menu, .score-actions-drawer .remote-menu {
+  position: static; width: 100%; max-width: 100%; margin-top: 8px; box-shadow: none;
+}
+.score-actions-drawer button:focus-visible { outline: 3px solid #94caff; outline-offset: 2px; }
+@media (max-width: 760px) {
+  .status-items > button.score-actions-trigger { width: 40px; height: 40px; }
+}
 .dialog-remote-hint { margin: 12px auto 0; border-radius: 6px; background: var(--brand-soft); padding: 7px 10px; color: var(--brand-dark); font-size: 11px; font-weight: 750; }
 .score-court { position: relative; display: grid; min-height: 0; overflow: hidden; grid-template-rows: minmax(0, 1fr) 52px minmax(0, 1fr); }
 .score-team { display: grid; min-height: 0; overflow: hidden; grid-template-rows: auto auto minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 8px; border: 0; padding: 12px 16px 14px; color: white; }
@@ -758,9 +802,6 @@ label:has(select:focus-visible) {
 .score-controls { display: grid; grid-template-columns: 110px minmax(0, 1fr) 110px; align-items: center; border-top: 1px solid rgba(255,255,255,.12); padding: 0 10px; }
 .score-controls button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 6px; border: 0; background: transparent; color: #d6ddd8; font-size: 11px; font-weight: 800; }
 .score-controls button:disabled { color: #8d9991; }
-.score-toolbar-center { display: flex; min-width: 0; align-items: center; justify-content: center; gap: 4px; }
-.score-toolbar-center .rule-summary { min-width: 0; }
-.score-controls .score-fullscreen-toggle { flex: 0 0 40px; min-width: 40px; min-height: 40px; border: 1px solid rgba(255,255,255,.35); border-radius: 7px; color: #f2f7f3; }
 .rule-summary { overflow: hidden; color: #87938b; text-align: center; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
 .rule-summary span { margin: 0 7px; }
 
