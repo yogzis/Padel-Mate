@@ -2076,6 +2076,7 @@ function Scoreboard({
             onPointerDown={resetInactivity}
             onClick={resetInactivity}
             onKeyDown={resetInactivity}
+            onTouchMove={resetInactivity}
             onScroll={resetInactivity}
           >
             <div className="score-actions-drawer-head">
