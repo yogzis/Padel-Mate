@@ -758,6 +758,9 @@ label:has(select:focus-visible) {
 .score-controls { display: grid; grid-template-columns: 110px minmax(0, 1fr) 110px; align-items: center; border-top: 1px solid rgba(255,255,255,.12); padding: 0 10px; }
 .score-controls button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 6px; border: 0; background: transparent; color: #d6ddd8; font-size: 11px; font-weight: 800; }
 .score-controls button:disabled { color: #8d9991; }
+.score-toolbar-center { display: flex; min-width: 0; align-items: center; justify-content: center; gap: 4px; }
+.score-toolbar-center .rule-summary { min-width: 0; }
+.score-controls .score-fullscreen-toggle { flex: 0 0 40px; min-width: 40px; min-height: 40px; border: 1px solid rgba(255,255,255,.35); border-radius: 7px; color: #f2f7f3; }
 .rule-summary { overflow: hidden; color: #87938b; text-align: center; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
 .rule-summary span { margin: 0 7px; }
 
