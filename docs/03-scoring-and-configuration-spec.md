@@ -446,7 +446,7 @@ Requirements:
 
 Every visible score change in the current game must be traceable from the live scoreboard.
 
-The history is shown through a modal opened from the in-game scoreboard page.
+The history is shown through a modal opened from the scoreboard action drawer. Opening it closes the drawer without altering scoring state. The scoreboard itself fits the currently visible viewport even with Bluetooth remote assigned and fullscreen unavailable.
 
 Requirements:
 
