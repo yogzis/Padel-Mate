@@ -71,8 +71,7 @@ import {
 import { visiblePickerPlayers, type MateCircle } from '../lib/mate-circle';
 import { formatMateInviteCountdown } from '../lib/mate-invite';
 import { awardPoint, canUndoForTeam } from '../lib/scoring';
-import type { RemoteCommand, RemoteGestureThresholds } from '../lib/remote-input';
-import { isSafeRemoteThresholds, REMOTE_MODEL_ID } from '../lib/remote-calibration';
+import type { RemoteCommand } from '../lib/remote-input';
 import { loadSoundMuted, playScoreSound, saveSoundMuted } from '../lib/sound';
 import { copy } from '../copy';
 import { AppFooter } from './app-footer';
@@ -222,7 +221,7 @@ const TIEBREAK_OPTIONS = [
   },
 ];
 
-export default function PadelApp({ initialUser, canCalibrateRemote }: { initialUser: AppUser; canCalibrateRemote: boolean }) {
+export default function PadelApp({ initialUser, canUseRemoteDiagnostics }: { initialUser: AppUser; canUseRemoteDiagnostics: boolean }) {
   const [bootstrap, setBootstrap] = useState<BootstrapData | null>(null);
   const [contextData, setContextData] = useState<ContextData | null>(null);
   const [activityData, setActivityData] = useState<ActivityData | null>(null);
@@ -249,35 +248,12 @@ export default function PadelApp({ initialUser, canCalibrateRemote }: { initialU
   const [matesRefreshing, setMatesRefreshing] = useState(false);
   const [soundMuted, setSoundMuted] = useState<boolean>(loadSoundMuted);
   const [remotePulse, setRemotePulse] = useState<RemotePulse>(null);
-  const [remoteThresholds, setRemoteThresholds] = useState<RemoteGestureThresholds | null>(null);
-  const [remoteProfileReady, setRemoteProfileReady] = useState(!canCalibrateRemote);
   const resumeAttempted = useRef(false);
   const remotePulseTimerRef = useRef<number | null>(null);
   const lastSoundedActivityRef = useRef<{ activityId: string; lastEventId: string | null } | null>(null);
   const pendingLocalPointSoundRef = useRef(false);
   const inviteRemainingMs = useMateInviteCountdown(invite?.createdAt);
   const liveInvite = invite && inviteRemainingMs > 0 ? invite : null;
-
-  // A stored profile changes gesture thresholds only, never the team's authorization
-  // or remote binding. Missing/unavailable profiles retain the Samsung-tested defaults.
-  useEffect(() => {
-    if (!canCalibrateRemote || !deviceId) return;
-    const controller = new AbortController();
-    fetch('/api/remote-calibration?' + new URLSearchParams({ deviceId, modelId: REMOTE_MODEL_ID }), {
-      cache: 'no-store', signal: controller.signal,
-    }).then(async (response) => {
-      if (!response.ok) return;
-      const data = await response.json() as { profile?: unknown };
-      if (!controller.signal.aborted && isSafeRemoteThresholds(data.profile)) {
-        setRemoteThresholds(data.profile);
-      }
-    }).catch(() => {
-      // If a phone has no accessible profile, use the unchanged default thresholds.
-    }).finally(() => {
-      if (!controller.signal.aborted) setRemoteProfileReady(true);
-    });
-    return () => controller.abort();
-  }, [canCalibrateRemote, deviceId]);
 
   const triggerRemotePulse = useCallback((pulse: RemotePulse) => {
     if (remotePulseTimerRef.current !== null) {
@@ -935,12 +911,11 @@ export default function PadelApp({ initialUser, canCalibrateRemote }: { initialU
       && activityData.activity.state.phase === 'live'
       && activityData.viewerIsController
       && myRemoteTeam !== null
-      && remoteProfileReady
+
       && !activityIsPaused(activityData.pendingPlayerIds)
       && modal === null,
     ),
     team: myRemoteTeam,
-    thresholds: remoteThresholds,
     hasPendingConfirmation: hasPendingScoreConfirmation,
     isBusy: busy,
     onCommand: handleRemoteCommand,
@@ -1057,7 +1032,7 @@ export default function PadelApp({ initialUser, canCalibrateRemote }: { initialU
     <div className={`app-shell ${screen === 'scoreboard' ? 'scoreboard-shell' : ''}`}>
       <AppHeader
         user={currentUser}
-        canCalibrateRemote={canCalibrateRemote}
+        canUseRemoteDiagnostics={canUseRemoteDiagnostics}
         onSignOut={signOut}
         screen={screen}
         activity={activityData}
@@ -1176,7 +1151,7 @@ export default function PadelApp({ initialUser, canCalibrateRemote }: { initialU
 
 function AppHeader({
   user,
-  canCalibrateRemote,
+  canUseRemoteDiagnostics,
   onSignOut,
   screen,
   activity,
@@ -1186,7 +1161,7 @@ function AppHeader({
   onLeave,
 }: {
   user: AppUser;
-  canCalibrateRemote: boolean;
+  canUseRemoteDiagnostics: boolean;
   onSignOut: () => void;
   screen: Screen;
   activity: ActivityData | null;
@@ -1233,7 +1208,7 @@ function AppHeader({
                   <UsersRound size={17} /> {copy.chrome.mates}
                 </button>
               </nav>
-              {canCalibrateRemote && <a href="/remote-calibration"><Smartphone size={17} /> {copy.chrome.remoteCalibration}</a>}
+              {canUseRemoteDiagnostics && <a href="/remote-diagnostics"><Smartphone size={17} /> {copy.chrome.remoteDiagnostics}</a>}
               {user.isAdmin && <a href="/admin"><ShieldCheck size={17} /> {copy.chrome.manageAccounts}</a>}
               {activity?.activity.status === 'active' && <button onClick={onLeave}><LogOut size={17} /> {copy.chrome.leaveActivity}</button>}
               <button onClick={onSignOut}><LogOut size={17} /> {copy.chrome.signOut}</button>

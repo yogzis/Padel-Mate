@@ -728,12 +728,11 @@ Deferred:
 - Detailed analytics charts.
 
 
-## Remote Model Calibration and Access
+## Remote Input Diagnostics and Access
 
-- Bluetooth remote calibration is an optional feature visible only to the administrator and members explicitly granted access on the Accounts admin screen. The administrator has access automatically; only the administrator can grant or revoke access. Granting calibration does not grant administrator or scoring-controller privileges.
-- Users select a remote model from a visual card. The first supported model is the existing pen-pointer remote; its product photo is a placeholder until an approved remote image is supplied.
-- A user connects the remote through the phone operating system, then records three browser-visible trusted pen-pointer gestures for each action category: directional movement, Center, and Top Round.
-- The app measures gesture displacement and press time and derives non-overlapping safe thresholds. It refuses ambiguous readings or pointer types that cannot be distinguished from ordinary touches.
-- Each accepted profile is saved under the user's account, browser device identifier, and remote model. It is automatically loaded for live Bluetooth scoring when the same signed-in user returns on that browser, without recalibration every session.
-- Existing Bluetooth remote scoring assignments, score permissions, confirmations, and leaderboard rules do not change. Phones without saved profiles continue using the existing Samsung-tested thresholds.
-- Browser limitations are explicit: inputs intercepted by iOS/Android or presented only as generic mouse/touch events cannot be calibrated safely through this website. Keyboard/HID recognition remains out of scope.
+- The remote-input research screen is available only to the administrator and members explicitly granted access on the Accounts admin screen. Administrator access is automatic. This access does not confer scoring-controller or administrator privileges.
+- The screen tests Up, Down, Left, Right, Center, and Top Round separately, recording browser-visible pointer, touch, mouse, keyboard, wheel, scroll, input and gamepad signals. Every test run is retained even when zero events arrive.
+- The user exports complete measurements and device/browser environment details as a JSON file for comparisons between Android and iPhone.
+- No thresholds are derived, and no saved profile or recording is sent to the server. The experiment does not change scores or scoring permissions.
+- The Bluetooth scoring handler remains unchanged, using the Samsung-tested pen-pointer gesture defaults. OS-intercepted events cannot be recovered by a web page, and generic touch/mouse events are never promoted to scoring controls.
+- The old saved calibration workflow and its API are retired. The existing D1 grant rows remain available for diagnostics access; historical profile rows are retained but not used or updated. No destructive migration is permitted.

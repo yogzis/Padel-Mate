@@ -324,14 +324,14 @@
 - [ ] Scoreboard works on desktop as a secondary experience.
 
 
-## Remote Calibration Feature
+## Remote Input Diagnostics
 
-- [x] Administrator implicitly has remote calibration access and can grant/revoke it for individual members.
-- [x] Calibration menu/page and both calibration API methods enforce the server-authorized permission.
-- [x] Remote model selection presents a placeholder image card pending a user-supplied photo.
-- [x] Calibration captures trusted pen-pointer displacement and timing, requiring three samples per category and rejecting ambiguous inputs.
-- [x] Safe profiles persist per account, browser device ID, and remote model using an additive D1 migration.
-- [x] The live scoring hook consumes saved thresholds without altering existing Samsung defaults for uncalibrated devices.
-- [x] Calibration documentation, test cases, and user-facing copy catalog entries are included in this feature branch.
-- [ ] Verify behavior in a deployed iPhone and Asus ROG 8 Pro browser, because remote events may be intercepted by the operating system.
-- [ ] Add the real remote-control image once the image is supplied.
+- [x] Administrator automatically has access and can grant/revoke diagnostics access per member using the existing grants table.
+- [x] The diagnostic page enforces server-side access.
+- [x] Test all six remote buttons independently, including buttons for which zero events are detected.
+- [x] Record browser-visible pointer, touch, mouse, keyboard, wheel, scroll, input and gamepad signals and their measurements.
+- [x] Export JSON with every run, events and browser/device metadata.
+- [x] Retire calibration threshold editor, saved-profile loading and profile-saving API without dropping production data.
+- [x] Keep live remote scoring unchanged, with the original Samsung pen-pointer defaults.
+- [ ] Compare real exported measurements from Asus ROG Phone 8 Pro, iPhone and Samsung.
+- [ ] Decide whether cross-device recognition can be implemented safely after reviewing real recordings.

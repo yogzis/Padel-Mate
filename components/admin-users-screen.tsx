@@ -55,8 +55,8 @@ export default function AdminUsersScreen({
     void submitChange({ action: 'suspend', userId: user.id, durationDays: days.trim(), reason });
   };
 
-  const toggleCalibrationAccess = (user: AdminUserRow) => {
-    void submitChange({ action: 'set-calibration-access', userId: user.id, granted: !user.canCalibrateRemote });
+  const toggleDiagnosticsAccess = (user: AdminUserRow) => {
+    void submitChange({ action: 'set-remote-diagnostics-access', userId: user.id, granted: !user.canUseRemoteDiagnostics });
   };
 
   const restore = (user: AdminUserRow) => {
@@ -88,17 +88,17 @@ export default function AdminUsersScreen({
                 <strong>{user.name || user.email}</strong>
                 <small>{user.email}</small>
                 <small>{describeStatus(user)}</small>
-                <small>{user.canCalibrateRemote ? copy.admin.calibrationAccessEnabled : copy.admin.calibrationAccessDisabled}</small>
+                <small>{user.canUseRemoteDiagnostics ? copy.admin.diagnosticsAccessEnabled : copy.admin.diagnosticsAccessDisabled}</small>
               </div>
               <div className="admin-user-actions">
               {user.id !== currentUserId && user.role !== 'admin' && (
                 <button
                   className="secondary-button"
                   disabled={pendingUserId === user.id}
-                  onClick={() => toggleCalibrationAccess(user)}
-                  title={copy.admin.calibrationAccessTitle}
+                  onClick={() => toggleDiagnosticsAccess(user)}
+                  title={copy.admin.diagnosticsAccessTitle}
                 >
-                  {user.canCalibrateRemote ? copy.admin.revokeCalibration : copy.admin.grantCalibration}
+                  {user.canUseRemoteDiagnostics ? copy.admin.revokeDiagnostics : copy.admin.grantDiagnostics}
                 </button>
               )}
               {user.id === currentUserId ? (
