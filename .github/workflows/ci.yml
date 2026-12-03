@@ -24,6 +24,12 @@ jobs:
 
       - run: npm ci
 
+      # The generated D1 migration/snapshot must match the Drizzle schema.
+      - name: Validate D1 migration generation
+        run: |
+          npm run db:generate
+          test -z "$(git status --porcelain -- drizzle)"
+
       - run: npm run lint
       - run: npm test
       - run: npx tsc --noEmit
