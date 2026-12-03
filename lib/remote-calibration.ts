@@ -1,7 +1,6 @@
 import type { RemoteGestureSample, RemoteGestureThresholds } from './remote-input';
 
 export const REMOTE_MODEL_ID = 'pen-pointer-remote-v1';
-export const REMOTE_MODEL_NAME = 'Bluetooth pointer remote';
 export const CALIBRATION_SAMPLES_PER_ACTION = 3;
 export type CalibrationAction = 'swipe' | 'center' | 'top-round';
 export type CalibrationSamples = Record<CalibrationAction, RemoteGestureSample[]>;

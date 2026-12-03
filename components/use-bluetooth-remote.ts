@@ -8,6 +8,7 @@ import {
   classifyRemoteGesture,
   resolveRemoteCommand,
   type RemoteCommand,
+  type RemoteGestureThresholds,
 } from '../lib/remote-input';
 
 type ActivePenContact = {
@@ -20,6 +21,7 @@ type ActivePenContact = {
 type UseBluetoothRemoteOptions = {
   enabled: boolean;
   team: TeamId | null;
+  thresholds?: RemoteGestureThresholds | null;
   hasPendingConfirmation: boolean;
   isBusy: boolean;
   onCommand: (command: RemoteCommand) => void;
@@ -33,12 +35,14 @@ type UseBluetoothRemoteOptions = {
 export function useBluetoothRemote({
   enabled,
   team,
+  thresholds,
   hasPendingConfirmation,
   isBusy,
   onCommand,
 }: UseBluetoothRemoteOptions): void {
   const onCommandRef = useRef(onCommand);
   const teamRef = useRef(team);
+  const thresholdsRef = useRef(thresholds);
   const hasPendingConfirmationRef = useRef(hasPendingConfirmation);
   const isBusyRef = useRef(isBusy);
   const confirmOpenedAtRef = useRef(0);
@@ -52,6 +56,10 @@ export function useBluetoothRemote({
   useEffect(() => {
     teamRef.current = team;
   }, [team]);
+
+  useEffect(() => {
+    thresholdsRef.current = thresholds;
+  }, [thresholds]);
 
   useEffect(() => {
     isBusyRef.current = isBusy;
@@ -114,7 +122,7 @@ export function useBluetoothRemote({
       const activeTeam = teamRef.current;
       if (!activeTeam || isBusyRef.current) return;
 
-      const gesture = classifyRemoteGesture({ dx, dy, durationMs });
+      const gesture = classifyRemoteGesture({ dx, dy, durationMs }, thresholdsRef.current ?? undefined);
       const pendingConfirm = hasPendingConfirmationRef.current;
       const confirmReady = pendingConfirm
         && now - confirmOpenedAtRef.current >= REMOTE_CONFIRM_GRACE_MS;
