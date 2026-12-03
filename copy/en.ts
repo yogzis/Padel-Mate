@@ -1,5 +1,5 @@
 import { admin } from './en/admin';
-import { calibration } from './en/calibration';
+import { remoteDiagnostics } from './en/remoteDiagnostics';
 import { chrome } from './en/chrome';
 import { configure } from './en/configure';
 import { dashboard } from './en/dashboard';
@@ -22,6 +22,6 @@ export const en = {
   configure,
   live,
   admin,
-  calibration,
+  remoteDiagnostics,
   errors,
 };
