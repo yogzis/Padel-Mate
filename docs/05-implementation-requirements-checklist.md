@@ -331,6 +331,9 @@
 - [x] Test all six remote buttons independently, including buttons for which zero events are detected.
 - [x] Record browser-visible pointer, touch, mouse, keyboard, wheel, scroll, input and gamepad signals and their measurements.
 - [x] Export JSON with every run, events and browser/device metadata.
+- [x] Keep diagnostics within the mobile viewport during recording, prevent arrow/gesture scroll and pull-to-refresh, pin Start/Stop, and show results/export/clear in an idle-only overlay.
+- [x] Exclude recorder-control finger touches from measurements and restore per-tab unsent measurements after unexpected reload via sessionStorage (without D1 changes).
+- [ ] Validate scrolling suppression and reload recovery physically on Asus ROG Phone 8 Pro and iPhone.
 - [x] Retire calibration threshold editor, saved-profile loading and profile-saving API without dropping production data.
 - [x] Keep live remote scoring unchanged, with the original Samsung pen-pointer defaults.
 - [ ] Compare real exported measurements from Asus ROG Phone 8 Pro, iPhone and Samsung.
