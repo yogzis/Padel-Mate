@@ -437,6 +437,7 @@ Requirements:
 - Every point action is persisted as a backend score event.
 - On-screen global undo remains available to the activity owner and restores the most recent snapshot regardless of team.
 - Bluetooth remote undo (Top Round button) is available to any assigned controller phone that holds a remote team assignment (`blue` or `red`) and is strictly team-scoped: it succeeds only when the most recent point in the current game was scored by that phone's assigned team (including reverting that team's own pending game winner), and is rejected otherwise.
+- Remote undo must not suppress subsequent finger taps on the scoreboard. Remote-generated pen click suppression must not intercept ordinary touch or mouse clicks.
 - Undo creates its own backend event or state update so reload restores the undone state.
 - Undo should not reverse confirmed set leaderboard updates in the MVP.
 - If a game confirmation is visible, undo or cancel first dismisses the pending confirmation and restores the pre-winning score state.

@@ -6,6 +6,7 @@ import {
   REMOTE_CONFIRM_GRACE_MS,
   REMOTE_SYNTHETIC_CLICK_SUPPRESS_MS,
   classifyRemoteGesture,
+  shouldSuppressRemoteClick,
   resolveRemoteCommand,
   type RemoteCommand,
   type RemoteGestureThresholds,
@@ -48,6 +49,7 @@ export function useBluetoothRemote({
   const confirmOpenedAtRef = useRef(0);
   const activePenRef = useRef<ActivePenContact | null>(null);
   const suppressClickUntilRef = useRef(0);
+  const lastPenReleaseRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     onCommandRef.current = onCommand;
@@ -79,6 +81,7 @@ export function useBluetoothRemote({
     if (!enabled) {
       activePenRef.current = null;
       suppressClickUntilRef.current = 0;
+      lastPenReleaseRef.current = null;
       return;
     }
 
@@ -87,9 +90,11 @@ export function useBluetoothRemote({
       if (event.pointerType !== 'pen') {
         // Real finger or mouse interaction cancels any pending synthetic-click suppression.
         suppressClickUntilRef.current = 0;
+        lastPenReleaseRef.current = null;
         return;
       }
 
+      lastPenReleaseRef.current = null;
       activePenRef.current = {
         pointerId: event.pointerId,
         startX: event.clientX,
@@ -117,6 +122,7 @@ export function useBluetoothRemote({
 
       activePenRef.current = null;
       suppressClickUntilRef.current = now + REMOTE_SYNTHETIC_CLICK_SUPPRESS_MS;
+      lastPenReleaseRef.current = { x: event.clientX, y: event.clientY };
       event.preventDefault();
 
       const activeTeam = teamRef.current;
@@ -145,6 +151,12 @@ export function useBluetoothRemote({
       suppressClickUntilRef.current = performance.now() + REMOTE_SYNTHETIC_CLICK_SUPPRESS_MS;
     };
 
+    const handleTouchStart = () => {
+      // An actual finger starts a new input stream. Never block its subsequent click.
+      suppressClickUntilRef.current = 0;
+      lastPenReleaseRef.current = null;
+    };
+
     const handleTouchMove = (event: TouchEvent) => {
       if (!activePenRef.current) return;
       if (event.cancelable) {
@@ -153,7 +165,15 @@ export function useBluetoothRemote({
     };
 
     const handleClick = (event: MouseEvent) => {
-      if (performance.now() > suppressClickUntilRef.current) return;
+      const lastPenRelease = lastPenReleaseRef.current;
+      const nearPenRelease = Boolean(lastPenRelease
+        && Math.hypot(event.clientX - lastPenRelease.x, event.clientY - lastPenRelease.y) <= 25);
+      const pointerType = 'pointerType' in event ? String(event.pointerType ?? '') : undefined;
+      if (!shouldSuppressRemoteClick(
+        pointerType,
+        performance.now() <= suppressClickUntilRef.current,
+        nearPenRelease,
+      )) return;
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
@@ -163,16 +183,19 @@ export function useBluetoothRemote({
     window.addEventListener('pointermove', handlePointerMove, { capture: true });
     window.addEventListener('pointerup', handlePointerUp, { capture: true });
     window.addEventListener('pointercancel', handlePointerCancel, { capture: true });
+    window.addEventListener('touchstart', handleTouchStart, { capture: true, passive: true });
     window.addEventListener('touchmove', handleTouchMove, { capture: true, passive: false });
     window.addEventListener('click', handleClick, { capture: true });
 
     return () => {
       activePenRef.current = null;
       suppressClickUntilRef.current = 0;
+      lastPenReleaseRef.current = null;
       window.removeEventListener('pointerdown', handlePointerDown, { capture: true });
       window.removeEventListener('pointermove', handlePointerMove, { capture: true });
       window.removeEventListener('pointerup', handlePointerUp, { capture: true });
       window.removeEventListener('pointercancel', handlePointerCancel, { capture: true });
+      window.removeEventListener('touchstart', handleTouchStart, { capture: true });
       window.removeEventListener('touchmove', handleTouchMove, { capture: true });
       window.removeEventListener('click', handleClick, { capture: true });
     };

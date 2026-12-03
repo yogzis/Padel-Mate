@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { classifyRemoteGesture, resolveRemoteCommand } from './remote-input';
+import { classifyRemoteGesture, resolveRemoteCommand, shouldSuppressRemoteClick } from './remote-input';
 
 test('directional pen swipes in any axis classify as swipe', () => {
   assert.equal(classifyRemoteGesture({ dx: 0, dy: -366, durationMs: 164 }), 'swipe');
@@ -113,4 +113,15 @@ test('confirmation dialogs accept center only after grace period, cancel on top-
     }),
     null,
   );
+});
+
+
+test('remote click suppression only blocks pen-originated synthetic clicks', () => {
+  assert.equal(shouldSuppressRemoteClick('pen', true, true), true);
+  assert.equal(shouldSuppressRemoteClick('pen', true, false), true);
+  assert.equal(shouldSuppressRemoteClick(undefined, true, true), true);
+  assert.equal(shouldSuppressRemoteClick(undefined, true, false), false);
+  assert.equal(shouldSuppressRemoteClick('touch', true, true), false);
+  assert.equal(shouldSuppressRemoteClick('mouse', true, true), false);
+  assert.equal(shouldSuppressRemoteClick('pen', false, true), false);
 });
