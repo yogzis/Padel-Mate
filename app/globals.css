@@ -672,10 +672,24 @@ label:has(select:focus-visible) {
 .assign-grid button.selected { border-color: var(--blue); background: #eef6ff; box-shadow: inset 0 0 0 1px var(--blue); }
 .assign-grid button.selected .check-circle { border-color: var(--blue); background: var(--blue); }
 
-.scoreboard-shell { height: 100dvh; overflow: hidden; background: #101712; }
+.scoreboard-shell {
+  --scoreboard-height: var(--scoreboard-viewport-height, 100dvh);
+  height: var(--scoreboard-height);
+  min-height: 0;
+  max-height: var(--scoreboard-height);
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #101712;
+}
+.scoreboard-shell > main { flex: 1 1 auto; min-height: 0; }
 .scoreboard-shell .app-header { display: none; }
-.scoreboard-page { display: grid; height: 100dvh; grid-template-rows: 54px minmax(0, 1fr) 58px; background: #101712; color: white; }
-.scoreboard-page.remote-active { touch-action: none; overscroll-behavior: none; }
+.scoreboard-page {
+  display: grid; width: 100%; height: 100%; min-height: 0;
+  grid-template-rows: 54px minmax(0, 1fr) 58px;
+  overflow: hidden; background: #101712; color: white;
+}
+.scoreboard-page.remote-active { overscroll-behavior: none; }
+.scoreboard-page.remote-active .score-court { touch-action: none; }
 .scoreboard-page.has-banner { grid-template-rows: 54px auto minmax(0, 1fr) 58px; }
 .score-banner { margin: 8px 14px 0; padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; text-align: center; }
 .score-banner.watching { background: rgba(255,255,255,.12); color: #e8eee9; }
@@ -776,6 +790,10 @@ label:has(select:focus-visible) {
 }
 .dialog-remote-hint { margin: 12px auto 0; border-radius: 6px; background: var(--brand-soft); padding: 7px 10px; color: var(--brand-dark); font-size: 11px; font-weight: 750; }
 .score-court { position: relative; display: grid; min-height: 0; overflow: hidden; grid-template-rows: minmax(0, 1fr) 52px minmax(0, 1fr); }
+.score-statusbar, .score-controls { min-height: 0; }
+.score-banner { max-height: 20dvh; overflow-y: auto; }
+.score-actions-layer { height: var(--scoreboard-height, 100dvh); }
+.score-actions-drawer { max-height: var(--scoreboard-height, 100dvh); }
 .score-team { display: grid; min-height: 0; overflow: hidden; grid-template-rows: auto auto minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 8px; border: 0; padding: 12px 16px 14px; color: white; }
 .score-team:disabled { opacity: 1; }
 .blue-team { background: var(--blue); }
@@ -902,6 +920,32 @@ label:has(select:focus-visible) {
   .history-row code { grid-column: 2; justify-self: start; }
 }
 
+/* Fit essential scores and controls without scrolling, even with browser UI shown. */
+@media (max-height: 650px) and (orientation: portrait) {
+  .scoreboard-page { grid-template-rows: 44px minmax(0, 1fr) 46px; }
+  .scoreboard-page.has-banner { grid-template-rows: 44px auto minmax(0, 1fr) 46px; }
+  .score-court { grid-template-rows: minmax(0, 1fr) 38px minmax(0, 1fr); }
+  .score-team { gap: 3px; padding: 4px 8px 5px; }
+  .score-number { font-size: clamp(38px, 13dvh, 70px); }
+  .team-games { padding: 4px 7px; }
+  .team-games strong { font-size: 14px; }
+  .score-actions { gap: 5px; }
+  .tap-label { padding: 4px 6px; }
+  .score-banner { margin: 3px 8px 0; padding: 5px 8px; font-size: 10px; }
+}
+@media (max-height: 440px) and (orientation: portrait) {
+  .scoreboard-page { grid-template-rows: 40px minmax(0, 1fr) 42px; }
+  .scoreboard-page.has-banner { grid-template-rows: 40px auto minmax(0, 1fr) 42px; }
+  .score-court { grid-template-rows: minmax(0, 1fr) 30px minmax(0, 1fr); }
+  .score-team { gap: 1px; padding: 2px 6px; }
+  .score-number { font-size: clamp(30px, 11dvh, 48px); }
+  .team-label { font-size: 9px; }
+  .team-names { font-size: 10px; }
+  .team-games { padding: 2px 5px; font-size: 9px; }
+  .team-games strong { font-size: 12px; }
+  .tap-label { display: none; }
+  .games-count { font-size: 17px; }
+}
 @media (orientation: landscape) and (max-height: 600px) {
   .scoreboard-page { grid-template-rows: 46px minmax(0, 1fr) 48px; }
   .score-court { grid-template-rows: 1fr; grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr); }
