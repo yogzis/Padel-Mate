@@ -256,6 +256,27 @@ export default function PadelApp({ initialUser, canUseRemoteDiagnostics }: { ini
   const lastSoundedActivityRef = useRef<{ activityId: string; lastEventId: string | null } | null>(null);
   const pendingLocalPointSoundRef = useRef(false);
   const inviteRemainingMs = useMateInviteCountdown(invite?.createdAt);
+
+  // Bluetooth remote mode disables scrolling, so fit the visible browser
+  // viewport even when fullscreen is denied or browser chrome changes size.
+  useEffect(() => {
+    if (screen !== 'scoreboard') return;
+    const root = document.documentElement;
+    const updateViewportHeight = () => {
+      const height = window.visualViewport?.height ?? window.innerHeight;
+      if (Number.isFinite(height) && height > 0) {
+        root.style.setProperty('--scoreboard-viewport-height', String(Math.floor(height)) + 'px');
+      }
+    };
+    updateViewportHeight();
+    window.addEventListener('resize', updateViewportHeight);
+    window.visualViewport?.addEventListener('resize', updateViewportHeight);
+    return () => {
+      window.removeEventListener('resize', updateViewportHeight);
+      window.visualViewport?.removeEventListener('resize', updateViewportHeight);
+      root.style.removeProperty('--scoreboard-viewport-height');
+    };
+  }, [screen]);
   const liveInvite = invite && inviteRemainingMs > 0 ? invite : null;
   const liveScoreboard = screen === 'scoreboard' && activityData?.activity.status === 'active'
     && activityData.activity.state.phase === 'live';
