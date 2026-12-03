@@ -19,6 +19,20 @@ export const REMOTE_CONFIRM_GRACE_MS = 1200;
 /** Window after a pen contact ends during which synthetic clicks are suppressed. */
 export const REMOTE_SYNTHETIC_CLICK_SUPPRESS_MS = 450;
 
+/** Suppress only remote pen clicks; never swallow a real finger or mouse click. */
+export function shouldSuppressRemoteClick(
+  pointerType: string | undefined,
+  withinSuppressionWindow: boolean,
+  nearPenRelease: boolean,
+): boolean {
+  if (!withinSuppressionWindow) return false;
+  // Chrome on Asus exposes synthetic remote clicks as PointerEvents with pointerType pen.
+  if (pointerType === 'pen') return true;
+  // Legacy browsers may emit MouseEvent clicks without a pointerType.
+  return !pointerType && nearPenRelease;
+}
+
+
 export type RemoteGesture = 'swipe' | 'center' | 'top-round';
 
 export type RemoteGestureThresholds = {
