@@ -892,23 +892,25 @@ label:has(select:focus-visible) {
 }
 
 
-/* Remote calibration is isolated from the live scoreboard and remains touch-friendly. */
-.calibration-page > h2 { margin: 24px 0 12px; font-size: 17px; }
-.calibration-model { display: flex; width: 100%; align-items: center; gap: 15px; border: 2px solid var(--control-line); border-radius: 12px; background: white; padding: 18px; text-align: left; color: var(--ink); cursor: pointer; flex-wrap: wrap; }
-.calibration-model.selected { border-color: var(--brand); background: var(--brand-soft); }
-.calibration-model-icon { display: grid; place-items: center; flex: 0 0 72px; height: 88px; border: 1px solid var(--control-line); border-radius: 12px; background: #fff; }
-.calibration-model > span:nth-child(2) { display: grid; gap: 5px; flex: 1 1 160px; }
-.calibration-model small { display: block; color: var(--muted); }
-.calibration-model-choice { font-size: 12px; font-weight: 750; color: var(--brand); }
-.calibration-panel { margin-top: 22px; border: 1px solid #cfd9e2; border-radius: 12px; padding: 20px; background: white; }
-.calibration-panel h2 { margin: 0 0 8px; font-size: 18px; }
-.calibration-panel > .primary-button { margin: 12px 0; }
-.calibration-recording { border-top: 1px solid #d9e0e8; margin-top: 18px; padding-top: 18px; }
-.calibration-recording h3 { font-size: 18px; margin: 8px 0; }
-.calibration-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
-.calibration-footnote { font-size: 12px; color: var(--muted); line-height: 1.5; }
-.calibration-success { display: flex; align-items: center; gap: 7px; color: #187145; }
-@media (max-width: 500px) { .calibration-panel { padding: 16px; } }
+/* Browser-only remote diagnostic recorder. Independent of the scoring UI. */
+.diagnostics-panel { margin: 16px 0; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: white; }
+.diagnostics-panel h2 { margin: 0 0 14px; font-size: 18px; }
+.diagnostics-panel h3 { font-size: 14px; margin: 20px 0 8px; }
+.diagnostics-button-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.diagnostics-button-grid button.selected { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+.diagnostics-recording { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 16px; display: flex; align-items: center; gap: 12px; }
+.diagnostics-recording p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+.diagnostics-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; }
+.diagnostics-footnote { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.diagnostics-results { display: grid; gap: 8px; }
+.diagnostics-results > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.diagnostics-results span { color: var(--muted); text-align: right; }
+.diagnostics-event-list { padding-left: 20px; overflow-wrap: anywhere; font-size: 12px; }
+.diagnostics-event-list li { padding: 4px 0; }
+@media (max-width: 500px) {
+  .diagnostics-panel { padding: 14px; }
+  .diagnostics-button-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 
 .admin-user-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 7px; padding: 9px 0; }
