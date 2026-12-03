@@ -256,6 +256,27 @@ export default function PadelApp({ initialUser, canUseRemoteDiagnostics }: { ini
   const lastSoundedActivityRef = useRef<{ activityId: string; lastEventId: string | null } | null>(null);
   const pendingLocalPointSoundRef = useRef(false);
   const inviteRemainingMs = useMateInviteCountdown(invite?.createdAt);
+
+  // Bluetooth remote mode disables scrolling, so fit the visible browser
+  // viewport even when fullscreen is denied or browser chrome changes size.
+  useEffect(() => {
+    if (screen !== 'scoreboard') return;
+    const root = document.documentElement;
+    const updateViewportHeight = () => {
+      const height = window.visualViewport?.height ?? window.innerHeight;
+      if (Number.isFinite(height) && height > 0) {
+        root.style.setProperty('--scoreboard-viewport-height', String(Math.floor(height)) + 'px');
+      }
+    };
+    updateViewportHeight();
+    window.addEventListener('resize', updateViewportHeight);
+    window.visualViewport?.addEventListener('resize', updateViewportHeight);
+    return () => {
+      window.removeEventListener('resize', updateViewportHeight);
+      window.visualViewport?.removeEventListener('resize', updateViewportHeight);
+      root.style.removeProperty('--scoreboard-viewport-height');
+    };
+  }, [screen]);
   const liveInvite = invite && inviteRemainingMs > 0 ? invite : null;
   const liveScoreboard = screen === 'scoreboard' && activityData?.activity.status === 'active'
     && activityData.activity.state.phase === 'live';
@@ -1907,6 +1928,35 @@ function Scoreboard({
   onAssignRemoteTeam: (team: TeamId | null, force?: boolean) => void;
   onLeave: () => void;
 }) {
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const actionsButtonRef = useRef<HTMLButtonElement>(null);
+  const inactivityTimerRef = useRef<number | null>(null);
+  const resetInactivity = useCallback(() => {
+    if (inactivityTimerRef.current !== null) window.clearTimeout(inactivityTimerRef.current);
+    inactivityTimerRef.current = window.setTimeout(() => setActionsOpen(false), 7000);
+  }, []);
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    resetInactivity();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setActionsOpen(false);
+        actionsButtonRef.current?.focus();
+      } else {
+        resetInactivity();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      if (inactivityTimerRef.current !== null) {
+        window.clearTimeout(inactivityTimerRef.current);
+        inactivityTimerRef.current = null;
+      }
+    };
+  }, [actionsOpen, resetInactivity]);
+
   const state = data.activity.state;
   const blueNames = namesFor(data.players, state.bluePlayerIds);
   const redNames = namesFor(data.players, state.redPlayerIds);
@@ -1945,31 +1995,18 @@ function Scoreboard({
         <div><span>{activityTitle(data.activity.activityNumber)}</span><strong>{copy.live.setNumber(state.setNumber)}</strong></div>
         <div className="status-items">
           <StatusIndicator status={status} />
-          <ControllerChip data={data} busy={busy} onAssign={onAssignControllers} />
-          {data.viewerIsController && (
-            <RemoteChip
-              assignments={state.remoteAssignments}
-              deviceId={deviceId}
-              userId={userId}
-              busy={busy}
-              variant="dark"
-              pulse={remotePulse}
-              onSelect={onAssignRemoteTeam}
-            />
-          )}
           <button
             type="button"
-            className={soundMuted ? 'sound-toggle is-muted' : 'sound-toggle'}
-            onClick={onToggleSoundMuted}
-            aria-label={soundMuted ? copy.live.unmuteSoundsAria : copy.live.muteSoundsAria}
-            aria-pressed={soundMuted}
-            title={soundMuted ? copy.live.unmuteSoundsAria : copy.live.muteSoundsAria}
+            ref={actionsButtonRef}
+            className="score-actions-trigger"
+            aria-label={copy.live.openScoreMenu}
+            aria-haspopup="dialog"
+            aria-expanded={actionsOpen}
+            aria-controls="scoreboard-actions-menu"
+            onClick={() => setActionsOpen((current) => !current)}
           >
-            {soundMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+            <Menu size={23} />
           </button>
-          <button onClick={onHistory} aria-label={copy.live.scoreHistory} title={copy.live.scoreHistory}><History size={19} /></button>
-          <button onClick={onShare} aria-label={copy.live.shareActivity} title={copy.live.shareActivity}><Share2 size={19} /></button>
-          <button onClick={onLeave} aria-label={copy.live.leaveActivity} title={copy.live.leaveActivity}><LogOut size={19} /></button>
         </div>
       </section>
 
@@ -2017,23 +2054,85 @@ function Scoreboard({
         {data.viewerIsOwner ? (
           <button onClick={onUndo} disabled={state.history.length === 0 || busy || paused}><RotateCcw size={18} /> {copy.live.undo}</button>
         ) : <span />}
-        <div className="score-toolbar-center">
-          <div className="rule-summary">{deuceLabel(data.activity.config.deuceRule)}<span>·</span>{setLabel(data.activity.config.setWinRule)}</div>
-          <button
-            type="button"
-            className="score-fullscreen-toggle"
-            onClick={onToggleFullscreen}
-            aria-label={isFullscreen ? copy.live.exitFullscreen : copy.live.enterFullscreen}
-            title={isFullscreen ? copy.live.exitFullscreen : copy.live.enterFullscreen}
-            aria-pressed={isFullscreen}
-          >
-            {isFullscreen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
-          </button>
-        </div>
+        <div className="rule-summary">{deuceLabel(data.activity.config.deuceRule)}<span>·</span>{setLabel(data.activity.config.setWinRule)}</div>
         {data.viewerIsOwner && state.phase === 'live' ? (
           <button onClick={onManual}><Clock3 size={18} /> {copy.live.endSet}</button>
         ) : <span />}
       </section>
+      {actionsOpen && (
+        <div className="score-actions-layer">
+          <button
+            type="button"
+            className="score-actions-backdrop"
+            aria-label={copy.live.closeScoreMenu}
+            onClick={() => setActionsOpen(false)}
+          />
+          <aside
+            id="scoreboard-actions-menu"
+            className="score-actions-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="score-actions-title"
+            onPointerDown={resetInactivity}
+            onClick={resetInactivity}
+            onKeyDown={resetInactivity}
+            onTouchMove={resetInactivity}
+            onScroll={resetInactivity}
+          >
+            <div className="score-actions-drawer-head">
+              <h2 id="score-actions-title">{copy.live.scoreMenuTitle}</h2>
+              <button type="button" aria-label={copy.live.closeScoreMenu} onClick={() => setActionsOpen(false)}><X size={20} /></button>
+            </div>
+            <div className="score-actions-drawer-body">
+              <button
+                type="button"
+                className="score-menu-item"
+                aria-pressed={isFullscreen}
+                onClick={() => { onToggleFullscreen(); setActionsOpen(false); }}
+              >
+                {isFullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}
+                {isFullscreen ? copy.live.exitFullscreen : copy.live.enterFullscreen}
+              </button>
+              <button
+                type="button"
+                className="score-menu-item"
+                aria-pressed={soundMuted}
+                onClick={onToggleSoundMuted}
+              >
+                {soundMuted ? <VolumeX size={19} /> : <Volume2 size={19} />}
+                {soundMuted ? copy.live.unmuteSoundsAria : copy.live.muteSoundsAria}
+              </button>
+              <button type="button" className="score-menu-item" onClick={() => { setActionsOpen(false); onHistory(); }}>
+                <History size={19} /> {copy.live.scoreHistory}
+              </button>
+              <button type="button" className="score-menu-item" onClick={() => { setActionsOpen(false); onShare(); }}>
+                <Share2 size={19} /> {copy.live.shareActivity}
+              </button>
+              <div className="score-menu-setting">
+                <span>{copy.live.scoreControllers}</span>
+                <ControllerChip data={data} busy={busy} onAssign={onAssignControllers} />
+              </div>
+              {data.viewerIsController && (
+                <div className="score-menu-setting">
+                  <span>{copy.live.remoteControl}</span>
+                  <RemoteChip
+                    assignments={state.remoteAssignments}
+                    deviceId={deviceId}
+                    userId={userId}
+                    busy={busy}
+                    variant="dark"
+                    pulse={remotePulse}
+                    onSelect={onAssignRemoteTeam}
+                  />
+                </div>
+              )}
+              <button type="button" className="score-menu-item score-menu-leave" onClick={() => { setActionsOpen(false); onLeave(); }}>
+                <LogOut size={19} /> {copy.live.leaveActivity}
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
     </main>
   );
 }
