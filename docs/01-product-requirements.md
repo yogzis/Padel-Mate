@@ -726,3 +726,14 @@ Deferred:
 - Advanced tournaments.
 - Player photos.
 - Detailed analytics charts.
+
+
+## Remote Model Calibration and Access
+
+- Bluetooth remote calibration is an optional feature visible only to the administrator and members explicitly granted access on the Accounts admin screen. The administrator has access automatically; only the administrator can grant or revoke access. Granting calibration does not grant administrator or scoring-controller privileges.
+- Users select a remote model from a visual card. The first supported model is the existing pen-pointer remote; its product photo is a placeholder until an approved remote image is supplied.
+- A user connects the remote through the phone operating system, then records three browser-visible trusted pen-pointer gestures for each action category: directional movement, Center, and Top Round.
+- The app measures gesture displacement and press time and derives non-overlapping safe thresholds. It refuses ambiguous readings or pointer types that cannot be distinguished from ordinary touches.
+- Each accepted profile is saved under the user's account, browser device identifier, and remote model. It is automatically loaded for live Bluetooth scoring when the same signed-in user returns on that browser, without recalibration every session.
+- Existing Bluetooth remote scoring assignments, score permissions, confirmations, and leaderboard rules do not change. Phones without saved profiles continue using the existing Samsung-tested thresholds.
+- Browser limitations are explicit: inputs intercepted by iOS/Android or presented only as generic mouse/touch events cannot be calibrated safely through this website. Keyboard/HID recognition remains out of scope.

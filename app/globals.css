@@ -890,3 +890,30 @@ label:has(select:focus-visible) {
 @media (prefers-reduced-motion: reduce) {
   .app-footer { opacity: 1; transform: none; }
 }
+
+
+/* Remote calibration is isolated from the live scoreboard and remains touch-friendly. */
+.calibration-page > h2 { margin: 24px 0 12px; font-size: 17px; }
+.calibration-model { display: flex; width: 100%; align-items: center; gap: 15px; border: 2px solid var(--control-line); border-radius: 12px; background: white; padding: 18px; text-align: left; color: var(--ink); cursor: pointer; flex-wrap: wrap; }
+.calibration-model.selected { border-color: var(--brand); background: var(--brand-soft); }
+.calibration-model-icon { display: grid; place-items: center; flex: 0 0 72px; height: 88px; border: 1px solid var(--control-line); border-radius: 12px; background: #fff; }
+.calibration-model > span:nth-child(2) { display: grid; gap: 5px; flex: 1 1 160px; }
+.calibration-model small { display: block; color: var(--muted); }
+.calibration-model-choice { font-size: 12px; font-weight: 750; color: var(--brand); }
+.calibration-panel { margin-top: 22px; border: 1px solid #cfd9e2; border-radius: 12px; padding: 20px; background: white; }
+.calibration-panel h2 { margin: 0 0 8px; font-size: 18px; }
+.calibration-panel > .primary-button { margin: 12px 0; }
+.calibration-recording { border-top: 1px solid #d9e0e8; margin-top: 18px; padding-top: 18px; }
+.calibration-recording h3 { font-size: 18px; margin: 8px 0; }
+.calibration-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.calibration-footnote { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.calibration-success { display: flex; align-items: center; gap: 7px; color: #187145; }
+@media (max-width: 500px) { .calibration-panel { padding: 16px; } }
+
+
+.admin-user-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 7px; padding: 9px 0; }
+.admin-user-actions button { white-space: nowrap; }
+@media (max-width: 760px) {
+  .player-directory .directory-row:has(.admin-user-actions) { grid-template-columns: 42px minmax(0, 1fr); }
+  .admin-user-actions { grid-column: 2; justify-content: flex-start; padding: 0 0 12px; }
+}

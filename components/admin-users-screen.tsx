@@ -24,20 +24,24 @@ export default function AdminUsersScreen({
   const submitChange = async (body: Record<string, unknown>) => {
     setPendingUserId(String(body.userId));
 
-    const response = await fetch(ADMIN_USERS_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    const payload = await response.json() as AdminResponse;
-    setPendingUserId(null);
-
-    if (!response.ok) {
-      setError(payload.error ?? copy.admin.updateFailed);
-      return;
+    try {
+      const response = await fetch(ADMIN_USERS_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const payload = await response.json() as AdminResponse;
+      if (!response.ok) {
+        setError(payload.error ?? copy.admin.updateFailed);
+        return;
+      }
+      setError(null);
+      setUsers(payload.users ?? []);
+    } catch {
+      setError(copy.admin.updateFailed);
+    } finally {
+      setPendingUserId(null);
     }
-    setError(null);
-    setUsers(payload.users ?? []);
   };
 
   const suspend = (user: AdminUserRow) => {
@@ -49,6 +53,10 @@ export default function AdminUsersScreen({
 
     const reason = window.prompt(copy.admin.reasonOptional) ?? '';
     void submitChange({ action: 'suspend', userId: user.id, durationDays: days.trim(), reason });
+  };
+
+  const toggleCalibrationAccess = (user: AdminUserRow) => {
+    void submitChange({ action: 'set-calibration-access', userId: user.id, granted: !user.canCalibrateRemote });
   };
 
   const restore = (user: AdminUserRow) => {
@@ -80,7 +88,19 @@ export default function AdminUsersScreen({
                 <strong>{user.name || user.email}</strong>
                 <small>{user.email}</small>
                 <small>{describeStatus(user)}</small>
+                <small>{user.canCalibrateRemote ? copy.admin.calibrationAccessEnabled : copy.admin.calibrationAccessDisabled}</small>
               </div>
+              <div className="admin-user-actions">
+              {user.id !== currentUserId && user.role !== 'admin' && (
+                <button
+                  className="secondary-button"
+                  disabled={pendingUserId === user.id}
+                  onClick={() => toggleCalibrationAccess(user)}
+                  title={copy.admin.calibrationAccessTitle}
+                >
+                  {user.canCalibrateRemote ? copy.admin.revokeCalibration : copy.admin.grantCalibration}
+                </button>
+              )}
               {user.id === currentUserId ? (
                 <span className="linked-label"><ShieldCheck size={14} /> {copy.chrome.you}</span>
               ) : user.isSuspended ? (
@@ -100,6 +120,7 @@ export default function AdminUsersScreen({
                   <ShieldOff size={15} /> {copy.admin.suspend}
                 </button>
               )}
+              </div>
             </div>
           ))}
         </div>

@@ -176,3 +176,25 @@ export const leaderboardEntries = sqliteTable('leaderboard_entries', {
   primaryKey({ columns: [table.contextId, table.playerId] }),
   index('idx_leaderboard_context_points').on(table.contextId, table.totalPoints),
 ]);
+
+
+// Remote calibration is user-scoped and independent of score/activity history.
+// Admins get access implicitly; only delegated members need grant rows.
+export const remoteCalibrationGrants = sqliteTable('remote_calibration_grants', {
+  userId: text('user_id').primaryKey(),
+  grantedByUserId: text('granted_by_user_id').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+// A profile belongs to the signed-in user, this browser's stable device ID,
+// and an explicit remote model. Existing profiles are never shared between users.
+export const remoteCalibrationProfiles = sqliteTable('remote_calibration_profiles', {
+  userId: text('user_id').notNull(),
+  deviceId: text('device_id').notNull(),
+  modelId: text('model_id').notNull(),
+  thresholdsJson: text('thresholds_json').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.userId, table.deviceId, table.modelId] }),
+]);

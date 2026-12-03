@@ -722,3 +722,15 @@ flowchart TD
   H --> I[Confirm Set]
   I --> J[Update Leaderboard]
 ```
+
+
+## Remote Calibration and Admin Permission Flow
+
+1. An administrator opens Accounts and grants or revokes calibration access for an individual member. That permission is stored separately from better-auth's administrator role.
+2. A member opens the signed-in menu. The calibration menu entry is shown only if the member is the administrator or currently has a grant.
+3. The server checks access again when opening the calibration page and calling the calibration API.
+4. The user selects the supported remote model and records three trusted pen-pointer samples for each action category. Unsafe or indistinguishable inputs are rejected.
+5. After threshold validation, the profile is saved in D1 under the signed-in user, browser device ID, and remote model.
+6. The live scoring screen retrieves any saved profile for the current user/device/model and passes safe thresholds to the existing authorized remote handler.
+
+The D1 migration is additive. Deployment applies 0009_remote_calibration.sql before the Worker starts reading the new tables. The administrator always has calibration access; ordinary members require a grant. Inputs intercepted by the phone OS or exposed only as touch/mouse cannot be safely learned as remote scoring controls.
