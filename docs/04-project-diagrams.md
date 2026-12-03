@@ -733,3 +733,21 @@ flowchart TD
 5. The user exports a JSON file for comparison between phones and browsers. No backend measurements or thresholds are saved, and no live scoring behavior changes.
 
 The retired calibration API and profile-loading flow are removed. Existing D1 grant and historical profile tables remain intact without dropping or clearing production data.
+
+
+## Live Scoreboard Fullscreen and Remote Undo Touch Handling
+
+```mermaid
+flowchart TD
+  A[Owner taps Start Set] --> B[Request browser fullscreen during user gesture]
+  B --> C[Save set and show live scoreboard]
+  C --> D{Fullscreen granted?}
+  D -->|Yes| E[Show Exit fullscreen icon]
+  D -->|No| F[Keep standard viewport and show Enter fullscreen icon]
+  E --> G[User exits via icon or browser]
+  G --> H[Remain in standard viewport until user requests fullscreen again]
+  F --> I[User taps icon to retry with activation]
+  J[Remote Top Round pen press] --> K[Classify strict own-team undo]
+  K --> L[Suppress pen-derived click only]
+  L --> M[Finger touch and mouse click remain usable]
+```
