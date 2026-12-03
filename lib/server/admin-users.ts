@@ -1,7 +1,7 @@
 import { headers } from 'next/headers';
 import { auth } from '../auth';
 import { isAdminEmail } from '../admin-access';
-import { listCalibrationGrants } from './remote-calibration';
+import { listRemoteDiagnosticsGrants } from './remote-diagnostics-access';
 
 const MAX_USERS_LISTED = 200;
 
@@ -13,7 +13,7 @@ export type AdminUserRow = {
   isSuspended: boolean;
   suspendedReason: string | null;
   suspendedUntil: string | null;
-  canCalibrateRemote: boolean;
+  canUseRemoteDiagnostics: boolean;
 };
 
 /** Callers are responsible for authorising the request first. */
@@ -23,7 +23,7 @@ export async function listAdminUsers(): Promise<AdminUserRow[]> {
     query: { limit: MAX_USERS_LISTED, sortBy: 'createdAt', sortDirection: 'desc' },
   });
 
-  const grants = await listCalibrationGrants();
+  const grants = await listRemoteDiagnosticsGrants();
   return users.map((user) => toAdminUserRow(user, grants));
 }
 
@@ -44,6 +44,6 @@ function toAdminUserRow(user: {
     isSuspended: Boolean(user.banned),
     suspendedReason: user.banReason ?? null,
     suspendedUntil: user.banExpires ? user.banExpires.toISOString() : null,
-    canCalibrateRemote: (isAdminEmail(user.email) && user.role === 'admin') || grants.has(user.id),
+    canUseRemoteDiagnostics: (isAdminEmail(user.email) && user.role === 'admin') || grants.has(user.id),
   };
 }
