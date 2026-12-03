@@ -681,3 +681,8 @@ If realtime updates are interrupted:
 - Continue to preserve local visible state.
 - Fetch the latest backend state when reconnecting.
 - Block new scoring if the app cannot guarantee safe ordering.
+
+
+## Remote Calibration and Scoring Invariants
+
+A saved remote calibration changes only the timing and movement thresholds used to identify existing remote gestures. It never changes scoring rules, team assignment, undo ownership, game/set confirmation requirements, server-side controller validation, or leaderboard calculations. When no saved profile exists, the original tested Bluetooth remote thresholds remain active.

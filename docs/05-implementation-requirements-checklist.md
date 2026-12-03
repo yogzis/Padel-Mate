@@ -322,3 +322,16 @@
 - [ ] Rotating between portrait and landscape does not reset scoring state.
 - [ ] Pending confirmations remain visible after orientation change.
 - [ ] Scoreboard works on desktop as a secondary experience.
+
+
+## Remote Calibration Feature
+
+- [x] Administrator implicitly has remote calibration access and can grant/revoke it for individual members.
+- [x] Calibration menu/page and both calibration API methods enforce the server-authorized permission.
+- [x] Remote model selection presents a placeholder image card pending a user-supplied photo.
+- [x] Calibration captures trusted pen-pointer displacement and timing, requiring three samples per category and rejecting ambiguous inputs.
+- [x] Safe profiles persist per account, browser device ID, and remote model using an additive D1 migration.
+- [x] The live scoring hook consumes saved thresholds without altering existing Samsung defaults for uncalibrated devices.
+- [x] Calibration documentation, test cases, and user-facing copy catalog entries are included in this feature branch.
+- [ ] Verify behavior in a deployed iPhone and Asus ROG 8 Pro browser, because remote events may be intercepted by the operating system.
+- [ ] Add the real remote-control image once the image is supplied.

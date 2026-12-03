@@ -21,6 +21,22 @@ export const REMOTE_SYNTHETIC_CLICK_SUPPRESS_MS = 450;
 
 export type RemoteGesture = 'swipe' | 'center' | 'top-round';
 
+export type RemoteGestureThresholds = {
+  swipeMinPx: number;
+  stationaryMaxPx: number;
+  centerMaxMs: number;
+  topRoundMinMs: number;
+  topRoundMaxMs: number;
+};
+
+export const DEFAULT_REMOTE_THRESHOLDS: RemoteGestureThresholds = {
+  swipeMinPx: REMOTE_SWIPE_MIN_PX,
+  stationaryMaxPx: REMOTE_STATIONARY_MAX_PX,
+  centerMaxMs: REMOTE_CENTER_MAX_MS,
+  topRoundMinMs: REMOTE_TOP_ROUND_MIN_MS,
+  topRoundMaxMs: REMOTE_TOP_ROUND_MAX_MS,
+};
+
 export type RemoteGestureSample = {
   dx: number;
   dy: number;
@@ -33,26 +49,29 @@ export type RemoteCommand =
   | { kind: 'confirm' }
   | { kind: 'cancel' };
 
-export function classifyRemoteGesture(sample: RemoteGestureSample): RemoteGesture | null {
+export function classifyRemoteGesture(
+  sample: RemoteGestureSample,
+  thresholds: RemoteGestureThresholds = DEFAULT_REMOTE_THRESHOLDS,
+): RemoteGesture | null {
   const { dx, dy, durationMs } = sample;
   if (!Number.isFinite(dx) || !Number.isFinite(dy) || !Number.isFinite(durationMs) || durationMs < 0) {
     return null;
   }
 
-  if (Math.abs(dx) >= REMOTE_SWIPE_MIN_PX || Math.abs(dy) >= REMOTE_SWIPE_MIN_PX) {
+  if (Math.abs(dx) >= thresholds.swipeMinPx || Math.abs(dy) >= thresholds.swipeMinPx) {
     return 'swipe';
   }
 
   const distance = Math.hypot(dx, dy);
-  if (distance >= REMOTE_STATIONARY_MAX_PX) {
+  if (distance >= thresholds.stationaryMaxPx) {
     return null;
   }
 
-  if (durationMs <= REMOTE_CENTER_MAX_MS) {
+  if (durationMs <= thresholds.centerMaxMs) {
     return 'center';
   }
 
-  if (durationMs >= REMOTE_TOP_ROUND_MIN_MS && durationMs <= REMOTE_TOP_ROUND_MAX_MS) {
+  if (durationMs >= thresholds.topRoundMinMs && durationMs <= thresholds.topRoundMaxMs) {
     return 'top-round';
   }
 

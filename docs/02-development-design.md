@@ -1300,3 +1300,14 @@ Create the token at [dash.cloudflare.com/profile/api-tokens](https://dash.cloudf
 - User · User Details · Read
 
 If the token is missing D1, or belongs to a different account, the same 7003 error appears.
+
+
+## Remote Calibration Access and Persistence
+
+The supported remote model is identified by pen-pointer-remote-v1. The signed-in user's menu links to /remote-calibration only when the user is the configured administrator or has an explicit grant. The page itself checks the same server-side access and redirects unauthorized members. Both GET and POST /api/remote-calibration require an active session and server-side authorization. POST /api/admin/users adds an administrator-only set-calibration-access action that changes grants but never changes account roles.
+
+Cloudflare D1 migration drizzle/0009_remote_calibration.sql adds two standalone tables: remote_calibration_grants with one optional row per granted user, and remote_calibration_profiles keyed by (user_id, device_id, model_id) with validated threshold JSON. The migration creates tables only and does not alter or backfill existing user, match, activity, or leaderboard rows. Old records remain valid, and a missing profile is treated as the original remote gesture defaults. Migration must be applied before deploying code that queries these tables. Production D1 must never be reset or modified outside the regular approved migration release path.
+
+The calibration screen observes browser pointer events while recording. It accepts samples only from trusted pointerType=pen interactions and requires three samples each for directional, Center, and Top Round actions. The shared pure function deriveRemoteThresholds() validates separation between gesture types. Profiles are validated again by the backend with isSafeRemoteThresholds() before persistence. Mouse/touch pointer events are diagnostic-only and cannot be learned as live scoring actions, because ordinary screen taps are indistinguishable from some remotes.
+
+The live Bluetooth hook optionally receives per-device threshold values from GET /api/remote-calibration. Missing or rejected saved profiles do not change the default thresholds. No keyboard recognition or unrestricted generic pointer mapping is introduced. Existing activity controller assignment and server-side score authorization remain intact. A browser device identifier is stored in localStorage; losing that identifier or changing browsers may require a new profile even on the same physical phone.
