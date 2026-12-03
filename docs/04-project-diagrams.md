@@ -735,6 +735,25 @@ flowchart TD
 The retired calibration API and profile-loading flow are removed. Existing D1 grant and historical profile tables remain intact without dropping or clearing production data.
 
 
+## Live Scoreboard Action Drawer and Viewport Fit
+
+```mermaid
+flowchart TD
+  A[Scoreboard: Browser or Fullscreen] --> B[Measure Visible Viewport]
+  B --> C[Fit Header Scores and Footer Without Page Scrolling]
+  C --> D[Tap Hamburger in Score Header]
+  D --> E[Right Drawer Covers Two Thirds of Display]
+  E --> F[Fullscreen Sound History Share Devices Remote Team Leave]
+  E --> G{Interaction Within Seven Seconds?}
+  G -->|Yes| H[Reset Inactivity Timer]
+  H --> G
+  G -->|No| I[Close Drawer]
+  E --> J[Close Button Backdrop or Escape]
+  J --> I
+```
+
+Remote scoring blocks page scrolling only on the score court; menu controls may scroll inside their own drawer, including while the browser is not in fullscreen mode.
+
 ## Live Scoreboard Fullscreen and Remote Undo Touch Handling
 
 ```mermaid
@@ -742,11 +761,11 @@ flowchart TD
   A[Owner taps Start Set] --> B[Request browser fullscreen during user gesture]
   B --> C[Save set and show live scoreboard]
   C --> D{Fullscreen granted?}
-  D -->|Yes| E[Show Exit fullscreen icon]
-  D -->|No| F[Keep standard viewport and show Enter fullscreen icon]
-  E --> G[User exits via icon or browser]
+  D -->|Yes| E[Show Exit fullscreen menu action]
+  D -->|No| F[Keep standard viewport and show Enter fullscreen menu action]
+  E --> G[User exits via menu action or browser]
   G --> H[Remain in standard viewport until user requests fullscreen again]
-  F --> I[User taps icon to retry with activation]
+  F --> I[User taps menu action to retry with activation]
   J[Remote Top Round pen press] --> K[Classify strict own-team undo]
   K --> L[Suppress pen-derived click only]
   L --> M[Finger touch and mouse click remain usable]
