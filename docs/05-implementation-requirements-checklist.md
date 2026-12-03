@@ -80,6 +80,9 @@
 - [x] While a game or set confirmation dialog is open, remote Center confirms (after a short safety grace period) and Top Round cancels, while directional swipes are ignored.
 - [x] Remote pen gestures suppress synthetic clicks and browser scroll/pull-to-refresh without interfering with ordinary finger touches.
 - [x] Screen Wake Lock stays active automatically while on the live scoreboard (Android Chrome and iOS Safari 16.4+).
+- [x] Scoreboard requests fullscreen on Start Set's user gesture and once when a live scoreboard is opened; the footer icon toggles fullscreen, respects manual exit, and gracefully handles browsers that disallow fullscreen.
+- [x] Remote Top Round undo does not leave touch input trapped by synthetic-click filtering; tests cover pen suppression and mouse/touch passthrough.
+- [ ] Physical-device confirmation of undo touch behavior and fullscreen UX on Asus ROG 8 Pro and iPhone Safari (where page fullscreen support may be absent).
 - [x] Synthesized sound effects play for live score increases, undos, and soft rejected remote actions, with a persisted mute/unmute toggle.
 - [x] Set setup shows every registered member as In or Pending. Guests are not listed.
 - [x] A live activity the viewer has not accepted offers Join instead of Resume scoring.

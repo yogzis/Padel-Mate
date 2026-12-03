@@ -11,7 +11,9 @@ import {
   Info,
   Link2,
   LogOut,
+  Maximize2,
   Medal,
+  Minimize2,
   Menu,
   Plus,
   RefreshCw,
@@ -82,6 +84,7 @@ import { TeamVsTeamBanner } from './team-vs-banner';
 import { useBluetoothRemote } from './use-bluetooth-remote';
 import { useMateInviteCountdown } from './use-mate-invite-countdown';
 import { useScreenWakeLock } from './use-wake-lock';
+import { useScoreboardFullscreen } from './use-scoreboard-fullscreen';
 
 type AppUser = { id: string; displayName: string; email: string; isAdmin: boolean };
 type BootstrapData = { user: AppUser; mates: Mate[]; mateCircle: MateCircle; contexts: ContextSummary[] };
@@ -254,6 +257,11 @@ export default function PadelApp({ initialUser, canUseRemoteDiagnostics }: { ini
   const pendingLocalPointSoundRef = useRef(false);
   const inviteRemainingMs = useMateInviteCountdown(invite?.createdAt);
   const liveInvite = invite && inviteRemainingMs > 0 ? invite : null;
+  const liveScoreboard = screen === 'scoreboard' && activityData?.activity.status === 'active'
+    && activityData.activity.state.phase === 'live';
+  const { isFullscreen, enterFullscreen, exitFullscreen } = useScoreboardFullscreen(
+    Boolean(liveScoreboard), activityData?.activity.id ?? null,
+  );
 
   const triggerRemotePulse = useCallback((pulse: RemotePulse) => {
     if (remotePulseTimerRef.current !== null) {
@@ -599,7 +607,11 @@ export default function PadelApp({ initialUser, canUseRemoteDiagnostics }: { ini
 
   const startSet = async () => {
     if (!activityData || bluePlayerIds.length !== 2) return;
-    await activityAction('setup-set', { bluePlayerIds }, 'scoreboard');
+    // Start Set is a trusted tap: request fullscreen before an awaited API call
+    // consumes the transient browser user activation.
+    void enterFullscreen();
+    const started = await activityAction('setup-set', { bluePlayerIds }, 'scoreboard');
+    if (!started) void exitFullscreen();
   };
 
   const assignControllers = async (controllerUserIds: string[]) => {
@@ -779,6 +791,16 @@ export default function PadelApp({ initialUser, canUseRemoteDiagnostics }: { ini
   );
 
   useScreenWakeLock(screen === 'scoreboard' && activityData?.activity.status === 'active');
+
+  const toggleScoreboardFullscreen = () => {
+    if (isFullscreen) {
+      void exitFullscreen();
+    } else {
+      void enterFullscreen().then((succeeded) => {
+        if (!succeeded) setNotice(copy.live.fullscreenUnavailable);
+      });
+    }
+  };
 
   useEffect(() => {
     if (!activityData || screen !== 'scoreboard' || activityData.activity.state.phase !== 'live') {
@@ -999,6 +1021,8 @@ export default function PadelApp({ initialUser, canUseRemoteDiagnostics }: { ini
           remotePulse={remotePulse}
           soundMuted={soundMuted}
           onToggleSoundMuted={toggleSoundMuted}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={toggleScoreboardFullscreen}
           status={saveStatus}
           busy={busy}
           onPoint={addPoint}
@@ -1850,6 +1874,8 @@ function Scoreboard({
   remotePulse,
   soundMuted,
   onToggleSoundMuted,
+  isFullscreen,
+  onToggleFullscreen,
   status,
   busy,
   onPoint,
@@ -1868,6 +1894,8 @@ function Scoreboard({
   remotePulse: RemotePulse;
   soundMuted: boolean;
   onToggleSoundMuted: () => void;
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
   status: SaveStatus;
   busy: boolean;
   onPoint: (team: TeamId) => void;
@@ -1989,7 +2017,19 @@ function Scoreboard({
         {data.viewerIsOwner ? (
           <button onClick={onUndo} disabled={state.history.length === 0 || busy || paused}><RotateCcw size={18} /> {copy.live.undo}</button>
         ) : <span />}
-        <div className="rule-summary">{deuceLabel(data.activity.config.deuceRule)}<span>·</span>{setLabel(data.activity.config.setWinRule)}</div>
+        <div className="score-toolbar-center">
+          <div className="rule-summary">{deuceLabel(data.activity.config.deuceRule)}<span>·</span>{setLabel(data.activity.config.setWinRule)}</div>
+          <button
+            type="button"
+            className="score-fullscreen-toggle"
+            onClick={onToggleFullscreen}
+            aria-label={isFullscreen ? copy.live.exitFullscreen : copy.live.enterFullscreen}
+            title={isFullscreen ? copy.live.exitFullscreen : copy.live.enterFullscreen}
+            aria-pressed={isFullscreen}
+          >
+            {isFullscreen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
+          </button>
+        </div>
         {data.viewerIsOwner && state.phase === 'live' ? (
           <button onClick={onManual}><Clock3 size={18} /> {copy.live.endSet}</button>
         ) : <span />}
