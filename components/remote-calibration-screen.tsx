@@ -18,7 +18,15 @@ type ActiveContact = { pointerId: number; x: number; y: number; time: number };
 type CalibrationResponse = { profile?: RemoteGestureThresholds | null; error?: string };
 
 export default function RemoteCalibrationScreen() {
-  const [deviceId, setDeviceId] = useState('');
+  const [deviceId] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    let value = window.localStorage.getItem(DEVICE_ID_KEY);
+    if (!value) {
+      value = crypto.randomUUID();
+      window.localStorage.setItem(DEVICE_ID_KEY, value);
+    }
+    return value;
+  });
   const [selected, setSelected] = useState(false);
   const [recording, setRecording] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
@@ -34,19 +42,8 @@ export default function RemoteCalibrationScreen() {
   const clickSuppression = useRef(0);
 
   useEffect(() => {
-    let value = window.localStorage.getItem(DEVICE_ID_KEY);
-    if (!value) {
-      value = crypto.randomUUID();
-      window.localStorage.setItem(DEVICE_ID_KEY, value);
-    }
-    setDeviceId(value);
-  }, []);
-
-  useEffect(() => {
     if (!selected || !deviceId) return;
     const controller = new AbortController();
-    setLoading(true);
-    setError('');
     fetch('/api/remote-calibration?' + new URLSearchParams({ deviceId, modelId: REMOTE_MODEL_ID }), {
       cache: 'no-store', signal: controller.signal,
     }).then(async (response) => {
@@ -171,6 +168,8 @@ export default function RemoteCalibrationScreen() {
   return (
     <div className="app-shell">
       <main className="page-content narrow-page calibration-page">
+        {/* Full navigation preserves Worker route transitions, matching the admin screen. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a className="back-button" href="/"><ArrowLeft size={16} /> {copy.calibration.back}</a>
         <section className="page-heading">
           <div>
@@ -181,7 +180,13 @@ export default function RemoteCalibrationScreen() {
         </section>
         <h2>{copy.calibration.chooseModel}</h2>
         <button type="button" className={'calibration-model ' + (selected ? 'selected' : '')}
-          onClick={() => setSelected(true)} aria-pressed={selected}>
+          onClick={() => {
+            if (!selected) {
+              setLoading(true);
+              setError('');
+              setSelected(true);
+            }
+          }} aria-pressed={selected}>
           <span className="calibration-model-icon"><Bluetooth size={34} /></span>
           <span><strong>{copy.calibration.modelName}</strong>
             <small>{copy.calibration.modelDescription}</small>

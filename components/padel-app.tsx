@@ -263,7 +263,6 @@ export default function PadelApp({ initialUser, canCalibrateRemote }: { initialU
   useEffect(() => {
     if (!canCalibrateRemote || !deviceId) return;
     const controller = new AbortController();
-    setRemoteProfileReady(false);
     fetch('/api/remote-calibration?' + new URLSearchParams({ deviceId, modelId: REMOTE_MODEL_ID }), {
       cache: 'no-store', signal: controller.signal,
     }).then(async (response) => {
