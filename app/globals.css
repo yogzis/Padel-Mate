@@ -835,8 +835,18 @@ label:has(select:focus-visible) {
   opacity: .035; pointer-events: none;
 }
 .score-actions-drawer.score-sizing .score-size-control {
-  background: linear-gradient(145deg, rgba(33,53,39,.97), rgba(18,42,29,.97));
-  box-shadow: 0 10px 30px rgba(0,0,0,.30);
+  /* Keep the *same* native slider mounted during the drag, so its active
+     pointer gesture stays attached as it moves out of the faded drawer. */
+  position: fixed;
+  z-index: 95;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: min(440px, calc(100vw - 30px));
+  max-width: calc(100vw - 30px);
+  transform: translateX(-50%);
+  background: linear-gradient(145deg, rgba(33,53,39,.98), rgba(18,42,29,.98));
+  border: 1px solid #9decb4;
+  box-shadow: 0 16px 52px rgba(0,0,0,.48), 0 0 0 2px rgba(157,236,180,.20);
 }
 @media (prefers-reduced-motion: reduce) {
   .score-actions-backdrop, .score-actions-drawer,
