@@ -2122,7 +2122,7 @@ function Scoreboard({
         inactivityTimerRef.current = null;
       }
     };
-  }, [actionsOpen, resetInactivity]);
+  }, [actionsOpen, closeActions, resetInactivity]);
 
   const state = data.activity.state;
   const blueNames = namesFor(data.players, state.bluePlayerIds);
