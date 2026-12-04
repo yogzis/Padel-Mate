@@ -824,6 +824,8 @@ label:has(select:focus-visible) {
   display: flex; justify-content: space-between; gap: 10px;
   color: #bbd4c4; font-size: 10px; font-weight: 750;
 }
+.score-actions-backdrop { transition: background-color .18s ease; }
+.score-actions-drawer { transition: background-color .18s ease, box-shadow .18s ease; }
 .score-actions-layer.score-sizing .score-actions-backdrop { background: rgba(0,0,0,.035); }
 .score-actions-drawer.score-sizing { background: rgba(27,39,31,.045); box-shadow: none; }
 .score-actions-drawer .score-actions-drawer-head,
@@ -837,6 +839,7 @@ label:has(select:focus-visible) {
   box-shadow: 0 10px 30px rgba(0,0,0,.30);
 }
 @media (prefers-reduced-motion: reduce) {
+  .score-actions-backdrop, .score-actions-drawer,
   .score-size-control, .score-actions-drawer .score-actions-drawer-head,
   .score-actions-drawer .score-actions-drawer-body > :not(.score-size-control) { transition: none; }
 }
