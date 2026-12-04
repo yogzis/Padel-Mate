@@ -1958,11 +1958,16 @@ function Scoreboard({
   const draggingRef = useRef(false);
   const actionsButtonRef = useRef<HTMLButtonElement>(null);
   const inactivityTimerRef = useRef<number | null>(null);
+  const closeActions = useCallback(() => {
+    draggingRef.current = false;
+    setScoreSizeDragging(false);
+    setActionsOpen(false);
+  }, []);
   const resetInactivity = useCallback(() => {
     if (draggingRef.current) return; // Never close the drawer during a drag.
     if (inactivityTimerRef.current !== null) window.clearTimeout(inactivityTimerRef.current);
-    inactivityTimerRef.current = window.setTimeout(() => setActionsOpen(false), 7000);
-  }, []);
+    inactivityTimerRef.current = window.setTimeout(closeActions, 7000);
+  }, [closeActions]);
 
   useEffect(() => {
     // A preferred size belongs to this device, not the shared match state.
@@ -2097,13 +2102,12 @@ function Scoreboard({
   useEffect(() => {
     if (!actionsOpen) {
       draggingRef.current = false;
-      setScoreSizeDragging(false);
       return;
     }
     resetInactivity();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setActionsOpen(false);
+        closeActions();
         actionsButtonRef.current?.focus();
       } else {
         resetInactivity();
@@ -2227,7 +2231,7 @@ function Scoreboard({
             type="button"
             className="score-actions-backdrop"
             aria-label={copy.live.closeScoreMenu}
-            onClick={() => setActionsOpen(false)}
+            onClick={() => closeActions()}
           />
           <aside
             id="scoreboard-actions-menu"
@@ -2243,7 +2247,7 @@ function Scoreboard({
           >
             <div className="score-actions-drawer-head">
               <h2 id="score-actions-title">{copy.live.scoreMenuTitle}</h2>
-              <button type="button" aria-label={copy.live.closeScoreMenu} onClick={() => setActionsOpen(false)}><X size={20} /></button>
+              <button type="button" aria-label={copy.live.closeScoreMenu} onClick={() => closeActions()}><X size={20} /></button>
             </div>
             <div className="score-actions-drawer-body">
               <div className="score-size-control">
@@ -2277,7 +2281,7 @@ function Scoreboard({
                 type="button"
                 className="score-menu-item"
                 aria-pressed={isFullscreen}
-                onClick={() => { onToggleFullscreen(); setActionsOpen(false); }}
+                onClick={() => { onToggleFullscreen(); closeActions(); }}
               >
                 {isFullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}
                 {isFullscreen ? copy.live.exitFullscreen : copy.live.enterFullscreen}
@@ -2291,10 +2295,10 @@ function Scoreboard({
                 {soundMuted ? <VolumeX size={19} /> : <Volume2 size={19} />}
                 {soundMuted ? copy.live.unmuteSoundsAria : copy.live.muteSoundsAria}
               </button>
-              <button type="button" className="score-menu-item" onClick={() => { setActionsOpen(false); onHistory(); }}>
+              <button type="button" className="score-menu-item" onClick={() => { closeActions(); onHistory(); }}>
                 <History size={19} /> {copy.live.scoreHistory}
               </button>
-              <button type="button" className="score-menu-item" onClick={() => { setActionsOpen(false); onShare(); }}>
+              <button type="button" className="score-menu-item" onClick={() => { closeActions(); onShare(); }}>
                 <Share2 size={19} /> {copy.live.shareActivity}
               </button>
               <div className="score-menu-setting">
@@ -2315,7 +2319,7 @@ function Scoreboard({
                   />
                 </div>
               )}
-              <button type="button" className="score-menu-item score-menu-leave" onClick={() => { setActionsOpen(false); onLeave(); }}>
+              <button type="button" className="score-menu-item score-menu-leave" onClick={() => { closeActions(); onLeave(); }}>
                 <LogOut size={19} /> {copy.live.leaveActivity}
               </button>
             </div>
