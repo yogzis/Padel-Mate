@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { TeamId } from '../lib/domain';
+import { listenForIphoneRemote, remotePlatform } from '../lib/iphone-remote-input';
 import {
   REMOTE_CONFIRM_GRACE_MS,
   REMOTE_SYNTHETIC_CLICK_SUPPRESS_MS,
@@ -29,7 +30,7 @@ type UseBluetoothRemoteOptions = {
 };
 
 /**
- * Listens for Bluetooth remote pen-pointer gestures in capture phase on the
+ * Routes iPhone wheel/touch input or existing Android pen gestures on the
  * live scoreboard, suppressing remote-generated synthetic clicks and scroll
  * gestures without affecting ordinary finger touch or mouse interactions.
  */
@@ -85,6 +86,23 @@ export function useBluetoothRemote({
       return;
     }
 
+    if (remotePlatform(navigator.userAgent) === 'iphone') {
+      return listenForIphoneRemote(window, (gesture) => {
+        const activeTeam = teamRef.current;
+        if (!activeTeam || isBusyRef.current) return;
+        const pendingConfirm = hasPendingConfirmationRef.current;
+        const command = resolveRemoteCommand({
+          gesture,
+          team: activeTeam,
+          hasPendingConfirmation: pendingConfirm,
+          confirmReady: pendingConfirm
+            && performance.now() - confirmOpenedAtRef.current >= REMOTE_CONFIRM_GRACE_MS,
+        });
+        if (command) onCommandRef.current(command);
+      });
+    }
+
+    // Android and other platforms retain the existing trusted-pen behavior.
     const handlePointerDown = (event: PointerEvent) => {
       if (!event.isTrusted) return;
       if (event.pointerType !== 'pen') {

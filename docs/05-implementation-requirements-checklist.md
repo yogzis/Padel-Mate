@@ -81,7 +81,7 @@
 - [x] Existing remote pen gesture processing preserves the scoped click and scroll prevention for the scoreboard without interfering with ordinary finger touches.
 - [x] Screen Wake Lock stays active automatically while on the live scoreboard (Android Chrome and iOS Safari 16.4+).
 - [x] Scoreboard requests fullscreen on Start Set's user gesture and once when a live scoreboard is opened; the drawer action toggles fullscreen, respects manual exit, and gracefully handles browsers that disallow fullscreen.
-- [x] Remote synthetic click suppression is restricted to pen-origin clicks; tests cover pen suppression and mouse/touch passthrough.
+- [x] Android remote synthetic click suppression is restricted to pen-origin clicks; tests cover pen suppression and mouse/touch passthrough.
 - [x] Top Round was confirmed to freeze Android outside Padel Mate, so the remote handler is left unchanged and the command mapper ignores Top Round. Mapping tests verify no command during live play or pending confirmations.
 - [x] Verify on Asus ROG 8 Pro whether Top Round freezes Android navigation with Padel Mate closed: confirmed on the Home screen. Root cause within Android/remote HID handling remains unverified; do not claim a web-side fix.
 - [x] Scoreboard menu consolidates Fullscreen, Sound, History, Share, Leave, score devices and Bluetooth assignment into a two-thirds-width right-side drawer with a seven-second idle timeout.
@@ -350,3 +350,11 @@
 - [x] Keep live remote scoring unchanged, with the original Samsung pen-pointer defaults.
 - [ ] Compare real exported measurements from Asus ROG Phone 8 Pro, iPhone and Samsung.
 - [ ] Decide whether cross-device recognition can be implemented safely after reviewing real recordings.
+
+### iPhone remote integration
+
+- [x] Automatically route iPhone to wheel/touch recognition and retain Android pen recognition.
+- [x] Share assignment, own-team undo, confirmation grace and busy handling without persistence changes.
+- [x] Replay sanitized iPhone simulator evidence and test click guarding, cancellation and wheel deduplication.
+- [ ] Physical acceptance of integrated app: iPhone controls, rapid/held presses, confirmation dialogs, Safari and Android regression.
+- [x] User authorized development/production PR promotion on 2026-12-04 following simulator validation; integrated physical acceptance above remains outstanding.
