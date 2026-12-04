@@ -33,7 +33,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type {
   ActivityConfig,
   ContextSummary,
@@ -2264,7 +2264,7 @@ function Scoreboard({
                   max={scoreSizeLimit.maxPercent}
                   step="1"
                   value={displayedScorePercent}
-                  style={{ '--score-slider-progress': `${(displayedScorePercent - SCORE_SIZE_MIN_PERCENT) / Math.max(1, scoreSizeLimit.maxPercent - SCORE_SIZE_MIN_PERCENT) * 100}%` } as React.CSSProperties}
+                  style={{ '--score-slider-progress': `${(displayedScorePercent - SCORE_SIZE_MIN_PERCENT) / Math.max(1, scoreSizeLimit.maxPercent - SCORE_SIZE_MIN_PERCENT) * 100}%` } as CSSProperties}
                   onChange={(event) => {
                     const value = normalizeScoreSizePercent(event.currentTarget.value);
                     scoreSizePercentRef.current = value;
@@ -2272,7 +2272,12 @@ function Scoreboard({
                     if (!draggingRef.current) persistScoreSize();
                   }}
                   onKeyUp={persistScoreSize}
-                  onPointerDown={startScoreSizing}
+                  onPointerDown={(event) => {
+                    // Maintain the active drag when this same input floats to
+                    // the bottom of the screen during preview.
+                    event.currentTarget.setPointerCapture?.(event.pointerId);
+                    startScoreSizing();
+                  }}
                   onPointerUp={finishScoreSizing}
                   onPointerCancel={finishScoreSizing}
                   onTouchEnd={finishScoreSizing}
