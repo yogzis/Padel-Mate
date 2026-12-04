@@ -37,7 +37,7 @@ test('ambiguous durations, intermediate displacements, and invalid numbers are i
   assert.equal(classifyRemoteGesture({ dx: 0, dy: 0, durationMs: -5 }), null);
 });
 
-test('live play maps swipe and center to own-team point and top-round to own-team undo', () => {
+test('normal play maps directional swipes to points, center to team-scoped undo, and Top Round to nothing', () => {
   assert.deepEqual(
     resolveRemoteCommand({
       gesture: 'swipe',
@@ -54,23 +54,44 @@ test('live play maps swipe and center to own-team point and top-round to own-tea
       hasPendingConfirmation: false,
       confirmReady: false,
     }),
-    { kind: 'point', team: 'red' },
+    { kind: 'undo', team: 'red' },
   );
-  assert.deepEqual(
+  assert.equal(
     resolveRemoteCommand({
       gesture: 'top-round',
       team: 'red',
       hasPendingConfirmation: false,
       confirmReady: false,
     }),
-    { kind: 'undo', team: 'red' },
+    null,
   );
 });
 
-test('confirmation dialogs accept center only after grace period, cancel on top-round, and ignore swipes', () => {
+test('pending game/set confirmation: center cancels, arrows confirm after grace, Top Round is ignored', () => {
+  for (const confirmReady of [false, true]) {
+    assert.deepEqual(
+      resolveRemoteCommand({
+        gesture: 'center',
+        team: 'blue',
+        hasPendingConfirmation: true,
+        confirmReady,
+      }),
+      { kind: 'cancel' },
+    );
+    assert.equal(
+      resolveRemoteCommand({
+        gesture: 'top-round',
+        team: 'red',
+        hasPendingConfirmation: true,
+        confirmReady,
+      }),
+      null,
+    );
+  }
+
   assert.equal(
     resolveRemoteCommand({
-      gesture: 'center',
+      gesture: 'swipe',
       team: 'blue',
       hasPendingConfirmation: true,
       confirmReady: false,
@@ -78,31 +99,13 @@ test('confirmation dialogs accept center only after grace period, cancel on top-
     null,
   );
   assert.deepEqual(
-    resolveRemoteCommand({
-      gesture: 'center',
-      team: 'blue',
-      hasPendingConfirmation: true,
-      confirmReady: true,
-    }),
-    { kind: 'confirm' },
-  );
-  assert.deepEqual(
-    resolveRemoteCommand({
-      gesture: 'top-round',
-      team: 'red',
-      hasPendingConfirmation: true,
-      confirmReady: false,
-    }),
-    { kind: 'cancel' },
-  );
-  assert.equal(
     resolveRemoteCommand({
       gesture: 'swipe',
       team: 'blue',
       hasPendingConfirmation: true,
       confirmReady: true,
     }),
-    null,
+    { kind: 'confirm' },
   );
   assert.equal(
     resolveRemoteCommand({
