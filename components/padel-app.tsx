@@ -2012,9 +2012,22 @@ function Scoreboard({
         const contentWidth = teams[i].clientWidth
           - Number.parseFloat(teamStyle.paddingLeft)
           - Number.parseFloat(teamStyle.paddingRight);
+        // The parent grid centers the number item, so its own height changes
+        // with font size. Measure the entire available middle track instead.
+        const reservedRows = ['.team-label', '.team-names', '.score-actions']
+          .reduce((total, selector) => {
+            const element = teams[i].querySelector<HTMLElement>(selector);
+            return total + (element?.getBoundingClientRect().height ?? 0);
+          }, 0);
+        const rowGap = Number.parseFloat(teamStyle.rowGap) || 0;
+        const numberCellHeightPx = teams[i].clientHeight
+          - Number.parseFloat(teamStyle.paddingTop)
+          - Number.parseFloat(teamStyle.paddingBottom)
+          - reservedRows
+          - 3 * rowGap;
         const limit = calculateSafeScoreSize({
           baseFontPx,
-          numberCellHeightPx: numbers[i].getBoundingClientRect().height,
+          numberCellHeightPx,
           teamContentWidthPx: contentWidth,
           widestLabelEm,
         });
@@ -2031,7 +2044,13 @@ function Scoreboard({
 
     measure();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    for (const item of [...teams, ...numbers]) observer?.observe(item);
+    for (const team of teams) {
+      observer?.observe(team);
+      for (const selector of ['.team-label', '.team-names', '.score-actions']) {
+        const element = team.querySelector<HTMLElement>(selector);
+        if (element) observer?.observe(element);
+      }
+    }
     window.addEventListener('resize', measure);
     window.visualViewport?.addEventListener('resize', measure);
     void document.fonts?.ready.then(measure);
