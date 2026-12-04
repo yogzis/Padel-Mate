@@ -74,6 +74,15 @@ import { visiblePickerPlayers, type MateCircle } from '../lib/mate-circle';
 import { formatMateInviteCountdown } from '../lib/mate-invite';
 import { awardPoint, canUndoForTeam } from '../lib/scoring';
 import type { RemoteCommand } from '../lib/remote-input';
+import {
+  SCORE_SIZE_DEFAULT_PERCENT,
+  SCORE_SIZE_MAX_PERCENT,
+  SCORE_SIZE_MIN_PERCENT,
+  SCORE_SIZE_STORAGE_KEY,
+  calculateSafeScoreSize,
+  normalizeScoreSizePercent,
+  renderScoreFontPx,
+} from '../lib/score-size';
 import { loadSoundMuted, playScoreSound, saveSoundMuted } from '../lib/sound';
 import { copy } from '../copy';
 import { AppFooter } from './app-footer';
@@ -1887,6 +1896,15 @@ function SetSetupView({
   );
 }
 
+function loadScoreSizePercent(): number {
+  if (typeof window === 'undefined') return SCORE_SIZE_DEFAULT_PERCENT;
+  try {
+    return normalizeScoreSizePercent(window.localStorage.getItem(SCORE_SIZE_STORAGE_KEY));
+  } catch {
+    return SCORE_SIZE_DEFAULT_PERCENT;
+  }
+}
+
 function Scoreboard({
   data,
   deviceId,
@@ -1929,15 +1947,125 @@ function Scoreboard({
   onLeave: () => void;
 }) {
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [scoreSizePercent, setScoreSizePercent] = useState(loadScoreSizePercent);
+  const [scoreSizeDragging, setScoreSizeDragging] = useState(false);
+  const [scoreSizeLimit, setScoreSizeLimit] = useState({
+    baseFontPx: 0,
+    safeFontPx: 0,
+    maxPercent: SCORE_SIZE_MAX_PERCENT,
+  });
+  const courtRef = useRef<HTMLElement>(null);
+  const draggingRef = useRef(false);
   const actionsButtonRef = useRef<HTMLButtonElement>(null);
   const inactivityTimerRef = useRef<number | null>(null);
   const resetInactivity = useCallback(() => {
+    if (draggingRef.current) return; // Never close the drawer during a drag.
     if (inactivityTimerRef.current !== null) window.clearTimeout(inactivityTimerRef.current);
     inactivityTimerRef.current = window.setTimeout(() => setActionsOpen(false), 7000);
   }, []);
 
   useEffect(() => {
-    if (!actionsOpen) return;
+    // A preferred size belongs to this device, not the shared match state.
+    try {
+      window.localStorage.setItem(SCORE_SIZE_STORAGE_KEY, String(scoreSizePercent));
+    } catch {
+      // Private-browsing or storage restrictions must not block score resizing.
+    }
+  }, [scoreSizePercent]);
+
+  useEffect(() => {
+    const court = courtRef.current;
+    const numbers = court?.querySelectorAll<HTMLElement>('.score-number');
+    const teams = court?.querySelectorAll<HTMLElement>('.score-team');
+    if (!court || !numbers || numbers.length !== 2 || !teams || teams.length !== 2) return;
+
+    let active = true;
+    const measure = () => {
+      if (!active) return;
+      // A hidden probe reads the responsive CSS baseline without inheriting the
+      // user's current inline font size. This honors every portrait/landscape rule.
+      const probe = document.createElement('span');
+      probe.className = 'score-number';
+      probe.style.position = 'absolute';
+      probe.style.visibility = 'hidden';
+      probe.style.pointerEvents = 'none';
+      teams[0].appendChild(probe);
+      const baseFontPx = Number.parseFloat(window.getComputedStyle(probe).fontSize);
+      probe.remove();
+      if (!Number.isFinite(baseFontPx) || baseFontPx <= 0) return;
+
+      const computed = window.getComputedStyle(numbers[0]);
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      let widestLabelEm = 1.45;
+      if (context) {
+        context.font = `${computed.fontWeight} ${baseFontPx}px ${computed.fontFamily}`;
+        widestLabelEm = Math.max(
+          1.25,
+          ...['0', '15', '30', '40', 'A'].map((label) => context.measureText(label).width / baseFontPx),
+        ) * 1.1;
+      }
+      let safeFontPx = baseFontPx * 2;
+      let maxPercent = SCORE_SIZE_MAX_PERCENT;
+      for (let i = 0; i < teams.length; i += 1) {
+        const teamStyle = window.getComputedStyle(teams[i]);
+        const contentWidth = teams[i].clientWidth
+          - Number.parseFloat(teamStyle.paddingLeft)
+          - Number.parseFloat(teamStyle.paddingRight);
+        const limit = calculateSafeScoreSize({
+          baseFontPx,
+          numberCellHeightPx: numbers[i].getBoundingClientRect().height,
+          teamContentWidthPx: contentWidth,
+          widestLabelEm,
+        });
+        safeFontPx = Math.min(safeFontPx, limit.safeFontPx);
+        maxPercent = Math.min(maxPercent, limit.maxPercent);
+      }
+      setScoreSizeLimit((previous) => (
+        Math.abs(previous.baseFontPx - baseFontPx) < 0.1
+        && Math.abs(previous.safeFontPx - safeFontPx) < 0.1
+        && previous.maxPercent === maxPercent
+          ? previous : { baseFontPx, safeFontPx, maxPercent }
+      ));
+    };
+
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    for (const item of [...teams, ...numbers]) observer?.observe(item);
+    window.addEventListener('resize', measure);
+    window.visualViewport?.addEventListener('resize', measure);
+    void document.fonts?.ready.then(measure);
+    return () => {
+      active = false;
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+      window.visualViewport?.removeEventListener('resize', measure);
+    };
+  }, []);
+
+  const displayedScorePercent = Math.min(scoreSizePercent, scoreSizeLimit.maxPercent);
+  const renderedFontPx = scoreSizeLimit.baseFontPx > 0
+    ? renderScoreFontPx(scoreSizeLimit.baseFontPx, scoreSizeLimit.safeFontPx, displayedScorePercent)
+    : null;
+  const scoreNumberStyle = renderedFontPx === null ? undefined : { fontSize: `${renderedFontPx.toFixed(1)}px` };
+
+  const startScoreSizing = () => {
+    draggingRef.current = true;
+    setScoreSizeDragging(true);
+    if (inactivityTimerRef.current !== null) window.clearTimeout(inactivityTimerRef.current);
+  };
+  const finishScoreSizing = () => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    setScoreSizeDragging(false);
+    resetInactivity();
+  };
+
+  useEffect(() => {
+    if (!actionsOpen) {
+      draggingRef.current = false;
+      return;
+    }
     resetInactivity();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -2014,11 +2142,11 @@ function Scoreboard({
         <p className={paused ? 'score-banner paused' : 'score-banner watching'}>{banner}</p>
       )}
 
-      <section className="score-court" aria-label={copy.live.scoreboardAria}>
+      <section ref={courtRef} className="score-court" aria-label={copy.live.scoreboardAria}>
         <button className={gamesLead === 'blue' ? 'score-team blue-team leading' : 'score-team blue-team'} onClick={() => onPoint('blue')} disabled={scoringDisabled} aria-label={copy.live.pointToBlueAria(blueNames)}>
           <span className="team-label"><span className="team-dot" /> {copy.live.blueTeam}</span>
           <span className="team-names">{blueNames}</span>
-          <span className="score-number">{state.blueScore}</span>
+          <span className="score-number" style={scoreNumberStyle}>{state.blueScore}</span>
           <span className="score-actions">
             <span className={gamesLead === 'blue' ? 'team-games leading' : 'team-games'}>
               <span>{copy.live.games}</span><strong>{state.blueGames}</strong>
@@ -2040,7 +2168,7 @@ function Scoreboard({
         <button className={gamesLead === 'red' ? 'score-team red-team leading' : 'score-team red-team'} onClick={() => onPoint('red')} disabled={scoringDisabled} aria-label={copy.live.pointToRedAria(redNames)}>
           <span className="team-label"><span className="team-dot" /> {copy.live.redTeam}</span>
           <span className="team-names">{redNames}</span>
-          <span className="score-number">{state.redScore}</span>
+          <span className="score-number" style={scoreNumberStyle}>{state.redScore}</span>
           <span className="score-actions">
             <span className={gamesLead === 'red' ? 'team-games leading' : 'team-games'}>
               <span>{copy.live.games}</span><strong>{state.redGames}</strong>
@@ -2060,7 +2188,7 @@ function Scoreboard({
         ) : <span />}
       </section>
       {actionsOpen && (
-        <div className="score-actions-layer">
+        <div className={scoreSizeDragging ? 'score-actions-layer score-sizing' : 'score-actions-layer'}>
           <button
             type="button"
             className="score-actions-backdrop"
@@ -2069,7 +2197,7 @@ function Scoreboard({
           />
           <aside
             id="scoreboard-actions-menu"
-            className="score-actions-drawer"
+            className={scoreSizeDragging ? 'score-actions-drawer score-sizing' : 'score-actions-drawer'}
             role="dialog"
             aria-modal="true"
             aria-labelledby="score-actions-title"
@@ -2084,6 +2212,33 @@ function Scoreboard({
               <button type="button" aria-label={copy.live.closeScoreMenu} onClick={() => setActionsOpen(false)}><X size={20} /></button>
             </div>
             <div className="score-actions-drawer-body">
+              <div className="score-size-control">
+                <div className="score-size-heading">
+                  <label htmlFor="score-size-slider">{copy.live.scoreSizeLabel}</label>
+                  <output htmlFor="score-size-slider">{displayedScorePercent}%</output>
+                </div>
+                <input
+                  id="score-size-slider"
+                  className="score-size-slider"
+                  type="range"
+                  min={SCORE_SIZE_MIN_PERCENT}
+                  max={scoreSizeLimit.maxPercent}
+                  step="1"
+                  value={displayedScorePercent}
+                  style={{ '--score-slider-progress': `${(displayedScorePercent - SCORE_SIZE_MIN_PERCENT) / Math.max(1, scoreSizeLimit.maxPercent - SCORE_SIZE_MIN_PERCENT) * 100}%` } as React.CSSProperties}
+                  onChange={(event) => setScoreSizePercent(normalizeScoreSizePercent(event.currentTarget.value))}
+                  onPointerDown={startScoreSizing}
+                  onPointerUp={finishScoreSizing}
+                  onPointerCancel={finishScoreSizing}
+                  onTouchEnd={finishScoreSizing}
+                  onBlur={finishScoreSizing}
+                  aria-label={copy.live.scoreSizeLabel}
+                />
+                <div className="score-size-scale">
+                  <span>{SCORE_SIZE_MIN_PERCENT}%</span>
+                  <span>{copy.live.scoreSizeMaxLabel(scoreSizeLimit.maxPercent)}</span>
+                </div>
+              </div>
               <button
                 type="button"
                 className="score-menu-item"
