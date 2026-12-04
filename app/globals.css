@@ -1150,3 +1150,46 @@ label:has(select:focus-visible) {
   .diagnostics-test-zone .diagnostics-recording { padding-top: 7px; }
   .diagnostics-toolbar { padding-block: 6px; }
 }
+
+/* Guided diagnostics: the photo and target stay visible while controls remain separate. */
+.diagnostics-workspace { max-width: 900px; }
+.diagnostics-guided { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 1fr); gap: clamp(12px, 3vw, 32px); padding: 18px; background: white; border: 1px solid #dce5ed; border-radius: 24px; box-shadow: 0 12px 40px #0a2a4408; }
+.diagnostics-remote-stage { min-height: 0; display: flex; align-items: center; justify-content: center; border-radius: 18px; background: radial-gradient(ellipse, #dcebf5, #f4f8fb 70%); overflow: hidden; }
+.diagnostics-remote-photo { position: relative; height: min(100%, 510px); max-width: 100%; aspect-ratio: 925 / 1412; }
+.diagnostics-remote-photo img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 10px 10px #0a2a4430); }
+.diagnostics-hotspot { position: absolute; transform: translate(-50%, -50%); width: 19%; aspect-ratio: 1; border-radius: 50%; background: #ffffff12; border: 2px solid #ffffff55; color: white; display: grid; place-items: center; padding: 0; min-height: 0; }
+.diagnostics-hotspot.selected { border-color: #a9f465; background: #a9f46540; box-shadow: 0 0 0 6px #a9f46524; }
+.diagnostics-hotspot:disabled { opacity: 1; }
+.hotspot-up { left: 50%; top: 52%; }
+.hotspot-down { left: 50%; top: 81%; }
+.hotspot-left { left: 27%; top: 66.5%; }
+.hotspot-right { left: 72%; top: 66.5%; }
+.hotspot-center { left: 50%; top: 66.5%; width: 25%; }
+.diagnostics-unsafe { position: absolute; left: 51%; top: 27.5%; transform: translate(-50%, -50%); width: 25%; aspect-ratio: 1; display: grid; place-items: center; color: #ffab9e; background: #8d292c30; border: 1px dashed #e8a79b; border-radius: 50%; font-size: clamp(18px, 4vw, 36px); }
+.diagnostics-guide { min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.diagnostics-status { color: var(--brand-ink); }
+.diagnostics-status > svg { color: var(--brand); }
+.diagnostics-status h2 { margin: 6px 0; font-size: clamp(18px, 3vw, 28px); line-height: 1.15; }
+.diagnostics-status p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.diagnostics-button-list { display: grid; gap: 5px; }
+.diagnostics-button-list button { display: flex; justify-content: space-between; align-items: center; min-height: 38px; padding: 7px 12px; background: #f6f8fa; border: 1px solid transparent; border-radius: 10px; font-size: 13px; color: var(--brand-ink); }
+.diagnostics-button-list button.selected { border-color: var(--brand); background: var(--brand-soft); }
+.diagnostics-empty-dot { display: block; width: 8px; height: 8px; border: 1px solid #8295a6; border-radius: 50%; }
+.diagnostics-selection-actions { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.diagnostics-selection-actions button { font-size: 12px; min-height: 40px; }
+.diagnostics-warning { margin: 0; padding: 10px 12px; border-radius: 12px; background: #fff3e7; color: #79401f; font-size: 12px; line-height: 1.4; }
+.pulsing { animation: diagnostic-pulse 1.5s ease-in-out infinite; }
+@keyframes diagnostic-pulse { 50% { box-shadow: 0 0 0 12px #a9f46518, 0 0 24px #a9f46590; } }
+@media (prefers-reduced-motion: reduce) { .pulsing { animation: none; } }
+@media (max-width: 500px) { .diagnostics-guided { padding: 10px; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(155px, 1fr); } .diagnostics-guide { gap: 8px; } .diagnostics-status > svg { display: none; } }
+@media (max-height: 560px) { .diagnostics-guided { padding: 8px; } .diagnostics-guide { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: center; } .diagnostics-guide > .eyebrow { display: none; } .diagnostics-status > svg { display: none; } .diagnostics-button-list { grid-row: span 2; } .diagnostics-button-list button { min-height: 28px; padding: 4px 10px; } .diagnostics-warning { padding: 5px 10px; } }
+.diagnostics-viewport { font-family: Arial, Helvetica, sans-serif; }
+.diagnostics-remote-stage { container-type: size; }
+.diagnostics-remote-photo { width: min(100cqw, calc(100cqh * .6551), 334px); height: auto; flex: none; }
+@media (max-width: 500px) and (min-height: 650px) {
+  .diagnostics-guided { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+  .diagnostics-guide { overflow: visible; text-align: center; }
+  .diagnostics-button-list { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .diagnostics-button-list button { flex-direction: column; gap: 5px; padding: 8px 2px; }
+  .diagnostics-selection-actions { justify-content: center; }
+}

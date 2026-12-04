@@ -728,7 +728,7 @@ flowchart TD
 
 1. The administrator grants or revokes diagnostics access for a signed-in member; the administrator has access automatically.
 2. A permitted member opens /remote-diagnostics. Server-side route permission checks still apply.
-3. The user selects a physical remote button, starts recording, presses it repeatedly, and stops. They repeat for all six buttons. A zero-event run is retained.
+3. Start selects the first of five usable buttons without saved events and highlights it on the remote photograph. A completed press and 450 ms settling window advances to the next missing button, until all five are recorded. Top Round is excluded and marked unsafe. The user may stop at any time, or select a specific button to record/clear independently. Zero-event interrupted runs remain exportable.
 4. The browser captures raw events grouped by run and physical button, suppresses scrolling/pull-to-refresh during capture and ignores recorder-control finger taps. A fixed viewport keeps buttons and Start/Stop available; results and export are in a separate idle-only overlay. A per-tab sessionStorage checkpoint restores interrupted recordings after reload.
 5. The user exports a JSON file for comparison between phones and browsers. No backend measurements or thresholds are saved, and no live scoring behavior changes.
 

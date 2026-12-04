@@ -339,7 +339,8 @@
 
 - [x] Administrator automatically has access and can grant/revoke diagnostics access per member using the existing grants table.
 - [x] The diagnostic page enforces server-side access.
-- [x] Test all six remote buttons independently, including buttons for which zero events are detected.
+- [x] Guide recording across five usable buttons with the supplied remote photo, animated target, automatic advance, individual recording/clearing, and a protected Stop control. Exclude unsafe Top Round.
+- [ ] Physically verify automatic advance, remote click suppression, individual recording, and export on Android and iPhone.
 - [x] Record browser-visible pointer, touch, mouse, keyboard, wheel, scroll, input and gamepad signals and their measurements.
 - [x] Export JSON with every run, events and browser/device metadata.
 - [x] Keep diagnostics within the mobile viewport during recording, prevent arrow/gesture scroll and pull-to-refresh, pin Start/Stop, and show results/export/clear in an idle-only overlay.
