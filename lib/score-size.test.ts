@@ -58,6 +58,15 @@ test('large layouts can reach 200 percent, but tiny layouts still fit safely', (
   assert.equal(tiny.maxPercent, 75);
   assert.ok(renderScoreFontPx(100, tiny.safeFontPx, 100) <= tiny.safeFontPx);
   assert.ok(tiny.safeFontPx < 75);
+
+  const noSpace = calculateSafeScoreSize({
+    baseFontPx: 100,
+    numberCellHeightPx: -12,
+    teamContentWidthPx: 0,
+    widestLabelEm: 1.5,
+  });
+  assert.equal(noSpace.safeFontPx, 1);
+  assert.equal(noSpace.maxPercent, 75);
 });
 
 test('invalid measurement returns conservative default instead of NaN', () => {
