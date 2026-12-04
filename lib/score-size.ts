@@ -22,9 +22,9 @@ export function calculateSafeScoreSize(options: {
   widestLabelEm: number;
 }): { maxPercent: number; safeFontPx: number } {
   const { baseFontPx, numberCellHeightPx, teamContentWidthPx, widestLabelEm } = options;
-  if (![baseFontPx, numberCellHeightPx, teamContentWidthPx, widestLabelEm].every(
-    (n) => Number.isFinite(n) && n > 0,
-  )) {
+  if (!Number.isFinite(baseFontPx) || baseFontPx <= 0
+    || !Number.isFinite(widestLabelEm) || widestLabelEm <= 0
+    || !Number.isFinite(numberCellHeightPx) || !Number.isFinite(teamContentWidthPx)) {
     return { maxPercent: SCORE_SIZE_DEFAULT_PERCENT, safeFontPx: Math.max(1, baseFontPx || 1) };
   }
 
