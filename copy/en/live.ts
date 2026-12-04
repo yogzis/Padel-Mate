@@ -41,6 +41,8 @@ export const live = {
   controllerCap: (count: number) => `${count}/2 scoring`,
   scoreHistory: 'Score history',
   scoreMenuTitle: 'Scoreboard controls',
+  scoreSizeLabel: 'Score size',
+  scoreSizeMaxLabel: (percent: number) => `Safe max ${percent}%`,
   openScoreMenu: 'Open scoreboard controls',
   closeScoreMenu: 'Close scoreboard controls',
   shareActivity: 'Share activity',
