@@ -30,9 +30,8 @@ type UseBluetoothRemoteOptions = {
 
 /**
  * Listens for Bluetooth remote pen-pointer gestures in capture phase on the
- * live scoreboard without cancelling native pointer/touch gestures. Suppresses
- * remote-generated click events only, preserving Android system navigation and
- * ordinary finger touch or mouse interactions.
+ * live scoreboard, suppressing remote-generated synthetic clicks and scroll
+ * gestures without affecting ordinary finger touch or mouse interactions.
  */
 export function useBluetoothRemote({
   enabled,
@@ -103,8 +102,13 @@ export function useBluetoothRemote({
         startTime: performance.now(),
       };
       suppressClickUntilRef.current = performance.now() + REMOTE_SYNTHETIC_CLICK_SUPPRESS_MS;
-      // Do not preventDefault on a remote pen press. Android may treat the
-      // synthetic stylus as an active input tool outside the browser window.
+      event.preventDefault();
+    };
+
+    const handlePointerMove = (event: PointerEvent) => {
+      const active = activePenRef.current;
+      if (!active || event.pointerId !== active.pointerId) return;
+      event.preventDefault();
     };
 
     const handlePointerUp = (event: PointerEvent) => {
@@ -119,8 +123,7 @@ export function useBluetoothRemote({
       activePenRef.current = null;
       suppressClickUntilRef.current = now + REMOTE_SYNTHETIC_CLICK_SUPPRESS_MS;
       lastPenReleaseRef.current = { x: event.clientX, y: event.clientY };
-      // Let the native pointer release complete normally. Click suppression
-      // happens separately and never cancels finger touch or OS gestures.
+      event.preventDefault();
 
       const activeTeam = teamRef.current;
       if (!activeTeam || isBusyRef.current) return;
@@ -154,6 +157,13 @@ export function useBluetoothRemote({
       lastPenReleaseRef.current = null;
     };
 
+    const handleTouchMove = (event: TouchEvent) => {
+      if (!activePenRef.current) return;
+      if (event.cancelable) {
+        event.preventDefault();
+      }
+    };
+
     const handleClick = (event: MouseEvent) => {
       const lastPenRelease = lastPenReleaseRef.current;
       const nearPenRelease = Boolean(lastPenRelease
@@ -170,9 +180,11 @@ export function useBluetoothRemote({
     };
 
     window.addEventListener('pointerdown', handlePointerDown, { capture: true });
+    window.addEventListener('pointermove', handlePointerMove, { capture: true });
     window.addEventListener('pointerup', handlePointerUp, { capture: true });
     window.addEventListener('pointercancel', handlePointerCancel, { capture: true });
     window.addEventListener('touchstart', handleTouchStart, { capture: true, passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { capture: true, passive: false });
     window.addEventListener('click', handleClick, { capture: true });
 
     return () => {
@@ -180,9 +192,11 @@ export function useBluetoothRemote({
       suppressClickUntilRef.current = 0;
       lastPenReleaseRef.current = null;
       window.removeEventListener('pointerdown', handlePointerDown, { capture: true });
+      window.removeEventListener('pointermove', handlePointerMove, { capture: true });
       window.removeEventListener('pointerup', handlePointerUp, { capture: true });
       window.removeEventListener('pointercancel', handlePointerCancel, { capture: true });
       window.removeEventListener('touchstart', handleTouchStart, { capture: true });
+      window.removeEventListener('touchmove', handleTouchMove, { capture: true });
       window.removeEventListener('click', handleClick, { capture: true });
     };
   }, [enabled]);
