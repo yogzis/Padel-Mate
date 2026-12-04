@@ -766,7 +766,21 @@ flowchart TD
   E --> G[User exits via menu action or browser]
   G --> H[Remain in standard viewport until user requests fullscreen again]
   F --> I[User taps menu action to retry with activation]
-  J[Remote Top Round pen press] --> K[Classify strict own-team undo]
+  J[Android remote Center pen press] --> K[Classify strict own-team undo]
   K --> L[Suppress pen-derived click only]
   L --> M[Finger touch and mouse click remain usable]
 ```
+
+## Platform-specific remote routing
+
+```mermaid
+flowchart TD
+  A[Enabled assigned remote on live scoreboard] --> B{Client platform}
+  B -->|iPhone| C[Wheel burst or candidate Center touch]
+  B -->|Android or other| D[Existing trusted pen classifier]
+  C --> E[Shared command mapper and busy/grace checks]
+  D --> E
+  E --> F[Existing authorized scoring / own-team undo / confirm / cancel]
+```
+
+iPhone burst consumption and candidate compatibility-click suppression remain local to its adapter. Android thresholds and suppression are unchanged.
