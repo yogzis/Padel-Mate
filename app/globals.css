@@ -779,6 +779,81 @@ label:has(select:focus-visible) {
   border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 10px;
   color: #ccd8d0; font-size: 11px; font-weight: 750;
 }
+
+/* Score-size preview: the drawer becomes almost invisible during a finger drag,
+   while the slider floats clearly above the live scoreboard behind it. */
+.score-size-control {
+  position: relative; z-index: 3; flex: 0 0 auto;
+  border: 1px solid rgba(181, 246, 202, .35); border-radius: 14px;
+  background: linear-gradient(145deg, #293b30, #1b2d23);
+  padding: 14px 13px 11px; color: #f2fff5;
+  box-shadow: 0 5px 18px rgba(0,0,0,.2);
+  transition: box-shadow .18s ease, background .18s ease;
+}
+.score-size-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.score-size-heading label { font-size: 12px; font-weight: 850; }
+.score-size-heading output {
+  min-width: 49px; border-radius: 99px; background: rgba(160,243,190,.16);
+  padding: 5px 8px; color: #c4f7d1; text-align: center;
+  font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 900;
+}
+.score-size-slider {
+  display: block; width: 100%; height: 38px; margin: 7px 0 0;
+  border: none; background: transparent; cursor: ew-resize;
+  -webkit-appearance: none; appearance: none; touch-action: none;
+}
+.score-size-slider::-webkit-slider-runnable-track {
+  height: 8px; border: 1px solid rgba(191,248,210,.19); border-radius: 99px;
+  background: linear-gradient(to right, #a7f2bd 0%, #a7f2bd var(--score-slider-progress, 0%), rgba(255,255,255,.19) var(--score-slider-progress, 0%), rgba(255,255,255,.19) 100%);
+}
+.score-size-slider::-moz-range-track {
+  height: 8px; border-radius: 99px; background: rgba(255,255,255,.19);
+}
+.score-size-slider::-moz-range-progress { height: 8px; border-radius: 99px; background: #a7f2bd; }
+.score-size-slider::-webkit-slider-thumb {
+  width: 25px; height: 25px; margin-top: -9px;
+  border: 4px solid #defce6; border-radius: 50%; background: #36986a;
+  box-shadow: 0 3px 10px rgba(0,0,0,.37); -webkit-appearance: none; appearance: none;
+}
+.score-size-slider::-moz-range-thumb {
+  width: 19px; height: 19px; border: 4px solid #defce6;
+  border-radius: 50%; background: #36986a; box-shadow: 0 3px 10px rgba(0,0,0,.37);
+}
+.score-size-slider:focus-visible { outline: 2px solid #c1f7d0; outline-offset: 2px; border-radius: 8px; }
+.score-size-scale {
+  display: flex; justify-content: space-between; gap: 10px;
+  color: #bbd4c4; font-size: 10px; font-weight: 750;
+}
+.score-actions-backdrop { transition: background-color .18s ease; }
+.score-actions-drawer { transition: background-color .18s ease, box-shadow .18s ease; }
+.score-actions-layer.score-sizing .score-actions-backdrop { background: rgba(0,0,0,.035); }
+.score-actions-drawer.score-sizing { background: rgba(27,39,31,.045); box-shadow: none; }
+.score-actions-drawer .score-actions-drawer-head,
+.score-actions-drawer .score-actions-drawer-body > :not(.score-size-control) { transition: opacity .18s ease; }
+.score-actions-drawer.score-sizing .score-actions-drawer-head,
+.score-actions-drawer.score-sizing .score-actions-drawer-body > :not(.score-size-control) {
+  opacity: .035; pointer-events: none;
+}
+.score-actions-drawer.score-sizing .score-size-control {
+  /* Keep the *same* native slider mounted during the drag, so its active
+     pointer gesture stays attached as it moves out of the faded drawer. */
+  position: fixed;
+  z-index: 95;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: min(440px, calc(100vw - 30px));
+  max-width: calc(100vw - 30px);
+  transform: translateX(-50%);
+  background: linear-gradient(145deg, rgba(33,53,39,.98), rgba(18,42,29,.98));
+  border: 1px solid #9decb4;
+  box-shadow: 0 16px 52px rgba(0,0,0,.48), 0 0 0 2px rgba(157,236,180,.20);
+}
+@media (prefers-reduced-motion: reduce) {
+  .score-actions-backdrop, .score-actions-drawer,
+  .score-size-control, .score-actions-drawer .score-actions-drawer-head,
+  .score-actions-drawer .score-actions-drawer-body > :not(.score-size-control) { transition: none; }
+}
+
 .score-menu-setting .controller-chip, .score-menu-setting .remote-chip { width: 100%; }
 .score-menu-setting .controller-chip-trigger, .score-menu-setting .remote-chip-trigger { min-height: 40px; width: 100%; justify-content: center; }
 .score-actions-drawer .controller-menu, .score-actions-drawer .remote-menu {
