@@ -76,16 +76,18 @@
 - [x] Only the activity owner can select teams, start a set, finish, use the on-screen global undo button, end a set early, and assign controllers.
 - [x] The activity owner or a scoring device can confirm or cancel an automatic game or set result. The owner keeps confirm and cancel actions even when they are not a scoring device.
 - [x] Assigned controllers can set a Bluetooth remote to Off, Blue, or Red from a collapsible selector on Set Setup and the Live Scoreboard, with mutual exclusion, explicit Take over, and automatic carry-over between sets.
-- [x] Bluetooth remote five main buttons (Up, Down, Left, Right, Center) add one point to the phone's assigned team, and Top Round runs strict own-team undo (only when the last point in the current game was scored by that team).
-- [x] While a game or set confirmation dialog is open, remote Center confirms (after a short safety grace period) and Top Round cancels, while directional swipes are ignored.
-- [x] Remote pen gestures suppress synthetic clicks and browser scroll/pull-to-refresh without interfering with ordinary finger touches.
+- [x] Bluetooth remote four directional buttons (Up, Down, Left, Right) add one point to the assigned team; Center runs strict own-team undo. Top Round maps to no application command and must not be pressed because it freezes Android outside the app.
+- [x] While a game or set confirmation dialog is open, directional remote buttons confirm after the existing 1.2-second grace period; Center cancels immediately; Top Round is ignored.
+- [x] Existing remote pen gesture processing preserves the scoped click and scroll prevention for the scoreboard without interfering with ordinary finger touches.
 - [x] Screen Wake Lock stays active automatically while on the live scoreboard (Android Chrome and iOS Safari 16.4+).
 - [x] Scoreboard requests fullscreen on Start Set's user gesture and once when a live scoreboard is opened; the drawer action toggles fullscreen, respects manual exit, and gracefully handles browsers that disallow fullscreen.
-- [x] Remote Top Round undo does not leave touch input trapped by synthetic-click filtering; tests cover pen suppression and mouse/touch passthrough.
+- [x] Remote synthetic click suppression is restricted to pen-origin clicks; tests cover pen suppression and mouse/touch passthrough.
+- [x] Top Round was confirmed to freeze Android outside Padel Mate, so the remote handler is left unchanged and the command mapper ignores Top Round. Mapping tests verify no command during live play or pending confirmations.
+- [x] Verify on Asus ROG 8 Pro whether Top Round freezes Android navigation with Padel Mate closed: confirmed on the Home screen. Root cause within Android/remote HID handling remains unverified; do not claim a web-side fix.
 - [x] Scoreboard menu consolidates Fullscreen, Sound, History, Share, Leave, score devices and Bluetooth assignment into a two-thirds-width right-side drawer with a seven-second idle timeout.
 - [x] Remote-mode scoreboard fits the actual browser viewport without depending on fullscreen; the scores and all main controls remain visible and drawer content can scroll independently.
 - [ ] Physical-device verification of drawer, non-fullscreen viewport fit, inactivity timer, and on-screen control visibility across Asus and iPhone portrait/landscape.
-- [ ] Physical-device confirmation of undo touch behavior and fullscreen UX on Asus ROG 8 Pro and iPhone Safari (where page fullscreen support may be absent).
+- [ ] Physical-device confirmation of Center-based remote Undo, arrows-based confirmation, touch behavior and fullscreen UX on Asus ROG 8 Pro and iPhone Safari (where page fullscreen support may be absent).
 - [x] Synthesized sound effects play for live score increases, undos, and soft rejected remote actions, with a persisted mute/unmute toggle.
 - [x] Set setup shows every registered member as In or Pending. Guests are not listed.
 - [x] A live activity the viewer has not accepted offers Join instead of Resume scoring.

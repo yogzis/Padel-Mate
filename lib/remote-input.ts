@@ -13,7 +13,7 @@ export const REMOTE_CENTER_MAX_MS = 25;
 export const REMOTE_TOP_ROUND_MIN_MS = 40;
 export const REMOTE_TOP_ROUND_MAX_MS = 120;
 
-/** Grace window after a confirmation dialog opens before Center can confirm it. */
+/** Grace window after a confirmation dialog opens before an arrow can confirm it. */
 export const REMOTE_CONFIRM_GRACE_MS = 1200;
 
 /** Window after a pen contact ends during which synthetic clicks are suppressed. */
@@ -101,19 +101,17 @@ export function resolveRemoteCommand(options: {
   const { gesture, team, hasPendingConfirmation, confirmReady } = options;
   if (!gesture) return null;
 
+  // Top Round is unsafe on the target Android phone even outside the app.
+  // Never turn its synthetic pen tap into a command.
+  if (gesture === 'top-round') return null;
+
   if (hasPendingConfirmation) {
-    if (gesture === 'center') {
-      return confirmReady ? { kind: 'confirm' } : null;
-    }
-    if (gesture === 'top-round') {
-      return { kind: 'cancel' };
-    }
-    return null;
+    // Center means back/cancel, even during the confirmation grace window.
+    if (gesture === 'center') return { kind: 'cancel' };
+    // Directional buttons can confirm only after the existing safety delay.
+    return confirmReady ? { kind: 'confirm' } : null;
   }
 
-  if (gesture === 'top-round') {
-    return { kind: 'undo', team };
-  }
-
+  if (gesture === 'center') return { kind: 'undo', team };
   return { kind: 'point', team };
 }
