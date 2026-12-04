@@ -478,6 +478,7 @@ Acceptance criteria:
 - Provide a collapsible Bluetooth remote selector (Off / Blue / Red) for assigned controllers on both Set Setup and the Live Scoreboard. Team colors are mutually exclusive across controller phones, with an explicit Take over action if a color is held by another device, and assignments persist automatically between sets.
 - When a phone's Bluetooth remote is set to Blue or Red, any of the four directional buttons (Up, Down, Left, Right) adds one point for that assigned team, and Center requests strict own-team undo (allowed only if the most recent point in the current game was scored by that team). Top Round never sends an application command. Remote gestures must not trigger page scrolling, pull-to-refresh, or synthetic clicks on underlying buttons, while normal finger touches remain usable as fallback.
 - When a phone's Bluetooth remote is set to Off, remote input does not modify the score.
+- Select remote recognition on the client from the reported platform: iPhone uses wheel bursts for arrows and the validated touch-contact signature for Center; Android retains trusted pen gestures. Other platforms retain legacy pen handling. Both adapters use the same team assignment, own-team undo and confirmation rules. iPhone contact-size recognition is provisional for the tested device/browser; ordinary finger input must remain usable.
 
 ### FR-8 Advantage Behavior
 
