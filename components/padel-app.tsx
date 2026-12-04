@@ -2054,16 +2054,31 @@ function Scoreboard({
     setScoreSizeDragging(true);
     if (inactivityTimerRef.current !== null) window.clearTimeout(inactivityTimerRef.current);
   };
-  const finishScoreSizing = () => {
+  const finishScoreSizing = useCallback(() => {
     if (!draggingRef.current) return;
     draggingRef.current = false;
     setScoreSizeDragging(false);
     resetInactivity();
-  };
+  }, [resetInactivity]);
+
+  // Release the preview even if the user lifts their finger outside the
+  // thumb or the browser cancels the pointer.
+  useEffect(() => {
+    if (!scoreSizeDragging) return;
+    window.addEventListener('pointerup', finishScoreSizing);
+    window.addEventListener('pointercancel', finishScoreSizing);
+    window.addEventListener('blur', finishScoreSizing);
+    return () => {
+      window.removeEventListener('pointerup', finishScoreSizing);
+      window.removeEventListener('pointercancel', finishScoreSizing);
+      window.removeEventListener('blur', finishScoreSizing);
+    };
+  }, [scoreSizeDragging, finishScoreSizing]);
 
   useEffect(() => {
     if (!actionsOpen) {
       draggingRef.current = false;
+      setScoreSizeDragging(false);
       return;
     }
     resetInactivity();
