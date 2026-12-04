@@ -150,8 +150,8 @@ Blue Team won this game. Update the set score?
 
 Confirmation actions:
 
-- Confirm: increment the winning team's games in the active set. The owner or an assigned scoring device may confirm (on screen, or via Bluetooth remote Center after a short safety grace period).
-- Cancel: do not update the set score. The owner or an assigned scoring device may cancel (on screen, or via Bluetooth remote Top Round). Directional remote swipes are ignored while the confirmation dialog is open.
+- Confirm: increment the winning team's games in the active set. The owner or an assigned scoring device may confirm (on screen, or via any Bluetooth remote directional button after the existing 1.2-second safety grace period).
+- Cancel: do not update the set score. The owner or an assigned scoring device may cancel (on screen, or via Bluetooth remote Center). Directional remote swipes are treated as confirmation commands while the dialog is open; Top Round is ignored.
 
 After Confirm:
 
@@ -255,8 +255,8 @@ Blue Team won the set 6-3. Update the scoreboard?
 
 Confirmation actions:
 
-- Confirm: complete the set and update the leaderboard. The owner or an assigned scoring device may confirm (on screen, or via Bluetooth remote Center after a short safety grace period).
-- Cancel: do not update the leaderboard. The owner or an assigned scoring device may cancel (on screen, or via Bluetooth remote Top Round). Directional remote swipes are ignored while the confirmation dialog is open.
+- Confirm: complete the set and update the leaderboard. The owner or an assigned scoring device may confirm (on screen, or via any Bluetooth remote directional button after the existing 1.2-second safety grace period).
+- Cancel: do not update the leaderboard. The owner or an assigned scoring device may cancel (on screen, or via Bluetooth remote Center). Directional remote swipes are treated as confirmation commands while the dialog is open; Top Round is ignored.
 
 After Confirm:
 
@@ -436,7 +436,7 @@ Requirements:
 - Every point action stores the previous current game snapshot along with which team scored that point (`scoredByTeam`).
 - Every point action is persisted as a backend score event.
 - On-screen global undo remains available to the activity owner and restores the most recent snapshot regardless of team.
-- Bluetooth remote undo (Top Round button) is available to any assigned controller phone that holds a remote team assignment (`blue` or `red`) and is strictly team-scoped: it succeeds only when the most recent point in the current game was scored by that phone's assigned team (including reverting that team's own pending game winner), and is rejected otherwise.
+- Bluetooth remote undo (Center button) is available to any assigned controller phone that holds a remote team assignment (`blue` or `red`) and is strictly team-scoped: it succeeds only when the most recent point in the current game was scored by that phone's assigned team (including reverting that team's own pending game winner), and is rejected otherwise. The four directional buttons add points during live play; Top Round never sends an application command because it freezes the target Android device even outside the app.
 - Remote undo must not suppress subsequent finger taps on the scoreboard. Remote-generated pen click suppression must not intercept ordinary touch or mouse clicks.
 - Undo creates its own backend event or state update so reload restores the undone state.
 - Undo should not reverse confirmed set leaderboard updates in the MVP.

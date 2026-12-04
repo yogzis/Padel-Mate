@@ -173,7 +173,7 @@ Platform roles:
 Activity roles:
 
 - Owner: the signed-in user who creates the activity. They are accepted immediately. Only the owner selects teams, starts a set, finishes the activity, assigns live-score controllers, uses the on-screen global undo button, and ends a set early. The owner can also confirm or cancel a pending game or set reached by play, even when they are not a scoring device. Those actions work from the lobby or the live scoreboard. Between sets the owner stays in the lobby. Leave is confirmed before it runs.
-- Controller: 1 or 2 accepted registered players chosen by the owner. Default is the owner only. While a set is live, their devices show the writable red-blue live scoreboard and may tap points. When a game-ending or set-ending score is reached, their devices show the confirmation prompt and may confirm or cancel it. Each controller device may also assign a paired Bluetooth remote to Off, Blue, or Red (mutually exclusive across controllers, with explicit take-over, preserved across sets): any of the remote's five main buttons increments that phone's assigned team, and its top round button requests strict own-team undo. Between sets they stay in the lobby with a waiting message. Guests cannot be controllers. Switching controllers takes effect immediately.
+- Controller: 1 or 2 accepted registered players chosen by the owner. Default is the owner only. While a set is live, their devices show the writable red-blue live scoreboard and may tap points. When a game-ending or set-ending score is reached, their devices show the confirmation prompt and may confirm or cancel it. Each controller device may also assign a paired Bluetooth remote to Off, Blue, or Red (mutually exclusive across controllers, with explicit take-over, preserved across sets): the four directional buttons each increment that phone's assigned team, and Center requests strict own-team undo. Top Round is ignored by the app because it can freeze Android independently of the browser. Between sets they stay in the lobby with a waiting message. Guests cannot be controllers. Switching controllers takes effect immediately.
 - Participant: a registered member of the context who accepts the activity by code or share link. If they are not a controller, they stay on the lobby or a read-only live score with a watching hint. Between sets they stay in the lobby with a waiting message.
 
 ### Account Suspension
@@ -472,10 +472,10 @@ Acceptance criteria:
 - Keep the phone screen awake via the Screen Wake Lock API while the live scoreboard is open (Android Chrome and iOS Safari 16.4+), re-acquiring automatically when returning to the tab.
 - On entering a live scoreboard, attempt fullscreen automatically; when the owner taps Start Set, request fullscreen synchronously in that tap before the asynchronous setup request. Provide a visible, accessible enter/exit fullscreen action inside the scoreboard's hamburger drawer, and preserve the normal view if browser fullscreen is unsupported or blocked (notably iPhone Safari). Do not force re-entry after the user exits fullscreen during a live set.
 - In both regular browser mode and fullscreen, the entire live scoreboard must remain inside the visible viewport without scrolling: Blue/Red point regions, current scores, games, status, menu trigger, Undo, and End Set. Changing Bluetooth remote assignment must not resize or clip the screen. Size against the visual viewport and adapt spacing/type for small portrait or landscape screens. Only the drawer's contents may scroll internally.
-- After any Bluetooth Top Round undo, ordinary finger touches on scoring and other controls must remain usable. Suppress only remote-generated pen clicks, not real finger or mouse clicks. Remote/team undo validation remains unchanged.
+- After Bluetooth Center undo, ordinary finger touches on scoring and other controls must remain usable. Suppress only remote-generated pen clicks, not real finger or mouse clicks. Remote/team undo validation remains unchanged. The Top Round button can freeze Android even on the Home screen, so players should avoid it; web event handling cannot prevent system-level remote effects.
 - Play short synthesized sound effects for live score increases, undos, and soft rejected remote actions, with a mute/unmute toggle persisted on the device.
 - Provide a collapsible Bluetooth remote selector (Off / Blue / Red) for assigned controllers on both Set Setup and the Live Scoreboard. Team colors are mutually exclusive across controller phones, with an explicit Take over action if a color is held by another device, and assignments persist automatically between sets.
-- When a phone's Bluetooth remote is set to Blue or Red, any of the remote's five main buttons (Up, Down, Left, Right, Center) adds one point for that assigned team, and the top round button requests strict own-team undo (allowed only if the most recent point in the current game was scored by that team). Remote gestures must not trigger page scrolling, pull-to-refresh, or synthetic clicks on underlying buttons, while normal finger touches remain fully usable as fallback.
+- When a phone's Bluetooth remote is set to Blue or Red, any of the four directional buttons (Up, Down, Left, Right) adds one point for that assigned team, and Center requests strict own-team undo (allowed only if the most recent point in the current game was scored by that team). Top Round never sends an application command. Remote gestures must not trigger page scrolling, pull-to-refresh, or synthetic clicks on underlying buttons, while normal finger touches remain usable as fallback.
 - When a phone's Bluetooth remote is set to Off, remote input does not modify the score.
 
 ### FR-8 Advantage Behavior
@@ -500,7 +500,7 @@ Acceptance criteria:
 - The activity owner or an assigned scoring device can cancel the pending game.
 - If canceled, do not update the set games.
 - Confirming or canceling a game that is already resolved returns the current activity and does not apply the result again.
-- While a game confirmation is open on a phone with an active Bluetooth remote color, Center confirms (after a short safety grace period) and Top Round cancels; directional swipes are ignored.
+- While a game confirmation is open on a phone with an active Bluetooth remote color, any directional swipe confirms after the existing 1.2-second safety grace period, Center cancels immediately, and Top Round is ignored. No new point is awarded by a directional swipe while confirmation is pending.
 - After confirmation, reset the current game score to 0-0.
 - After confirmation, check whether the set has reached a set-ending state.
 
@@ -518,7 +518,7 @@ Acceptance criteria:
 - The activity owner or an assigned scoring device can cancel the pending set.
 - If canceled, do not update the leaderboard.
 - Confirming or canceling a set that is already resolved returns the current activity and does not apply the result again.
-- While a set confirmation is open on a phone with an active Bluetooth remote color, Center confirms (after a short safety grace period) and Top Round cancels; directional swipes are ignored.
+- While a set confirmation is open on a phone with an active Bluetooth remote color, any directional swipe confirms after the existing 1.2-second safety grace period, Center cancels immediately, and Top Round is ignored. No new point is awarded by a directional swipe while confirmation is pending.
 - After set completion, user can start a new set with a new team pairing.
 - Backend in-game saves must not update the leaderboard before this confirmation.
 
