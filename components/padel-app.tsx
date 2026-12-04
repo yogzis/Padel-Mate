@@ -1948,6 +1948,7 @@ function Scoreboard({
 }) {
   const [actionsOpen, setActionsOpen] = useState(false);
   const [scoreSizePercent, setScoreSizePercent] = useState(loadScoreSizePercent);
+  const scoreSizePercentRef = useRef(scoreSizePercent);
   const [scoreSizeDragging, setScoreSizeDragging] = useState(false);
   const [scoreSizeLimit, setScoreSizeLimit] = useState({
     baseFontPx: 0,
@@ -1958,25 +1959,24 @@ function Scoreboard({
   const draggingRef = useRef(false);
   const actionsButtonRef = useRef<HTMLButtonElement>(null);
   const inactivityTimerRef = useRef<number | null>(null);
+  const persistScoreSize = useCallback(() => {
+    try {
+      window.localStorage.setItem(SCORE_SIZE_STORAGE_KEY, String(scoreSizePercentRef.current));
+    } catch {
+      // Storage restrictions must not block the live preview.
+    }
+  }, []);
   const closeActions = useCallback(() => {
+    if (draggingRef.current) persistScoreSize();
     draggingRef.current = false;
     setScoreSizeDragging(false);
     setActionsOpen(false);
-  }, []);
+  }, [persistScoreSize]);
   const resetInactivity = useCallback(() => {
     if (draggingRef.current) return; // Never close the drawer during a drag.
     if (inactivityTimerRef.current !== null) window.clearTimeout(inactivityTimerRef.current);
     inactivityTimerRef.current = window.setTimeout(closeActions, 7000);
   }, [closeActions]);
-
-  useEffect(() => {
-    // A preferred size belongs to this device, not the shared match state.
-    try {
-      window.localStorage.setItem(SCORE_SIZE_STORAGE_KEY, String(scoreSizePercent));
-    } catch {
-      // Private-browsing or storage restrictions must not block score resizing.
-    }
-  }, [scoreSizePercent]);
 
   useEffect(() => {
     const court = courtRef.current;
@@ -2081,9 +2081,10 @@ function Scoreboard({
   const finishScoreSizing = useCallback(() => {
     if (!draggingRef.current) return;
     draggingRef.current = false;
+    persistScoreSize();
     setScoreSizeDragging(false);
     resetInactivity();
-  }, [resetInactivity]);
+  }, [persistScoreSize, resetInactivity]);
 
   // Release the preview even if the user lifts their finger outside the
   // thumb or the browser cancels the pointer.
@@ -2264,7 +2265,13 @@ function Scoreboard({
                   step="1"
                   value={displayedScorePercent}
                   style={{ '--score-slider-progress': `${(displayedScorePercent - SCORE_SIZE_MIN_PERCENT) / Math.max(1, scoreSizeLimit.maxPercent - SCORE_SIZE_MIN_PERCENT) * 100}%` } as React.CSSProperties}
-                  onChange={(event) => setScoreSizePercent(normalizeScoreSizePercent(event.currentTarget.value))}
+                  onChange={(event) => {
+                    const value = normalizeScoreSizePercent(event.currentTarget.value);
+                    scoreSizePercentRef.current = value;
+                    setScoreSizePercent(value);
+                    if (!draggingRef.current) persistScoreSize();
+                  }}
+                  onKeyUp={persistScoreSize}
                   onPointerDown={startScoreSizing}
                   onPointerUp={finishScoreSizing}
                   onPointerCancel={finishScoreSizing}
